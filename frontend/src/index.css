@@ -3,7 +3,7 @@
   --hero-a: #cdb0bd; --hero-b: #e4d1d8; --cream: #fff6e3;
   --accent: #7a3550; --accent-ink: #fff6e3; --good: #2f6b3a; --bad: #9c2f1f;
   --panel: #211c1f; --panel-ink: #f3ece6; --panel-muted: #b3a6ab; --panel-line: #3a3236;
-  --serif: 'Zodiak', Georgia, serif; --sans: 'General Sans', system-ui, sans-serif; --mono: var(--sans);
+  --serif: 'Boska', Georgia, serif; --sans: 'Switzer', system-ui, sans-serif; --mono: var(--sans);
   --ease: cubic-bezier(.2, .7, .2, 1);
   color-scheme: light;
 }
@@ -30,7 +30,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.02em
 /* page shell: landing gets the soft tinted first screen */
 .landing { background: linear-gradient(180deg, var(--hero-a), var(--hero-b) 75%, var(--paper)) top / 100% 100svh no-repeat, var(--paper); }
 .top { display: flex; justify-content: space-between; align-items: center; padding-top: 20px; padding-bottom: 20px; }
-.brand { font-family: var(--serif); font-size: 22px; font-weight: 400; text-decoration: none; letter-spacing: -.01em; }
+.brand { font-family: var(--serif); font-size: 25px; font-weight: 400; text-decoration: none; letter-spacing: -.01em; }
 .brand span { font-style: italic; color: var(--accent); }
 nav a { text-decoration: none; padding: 6px 0; border-bottom: 1px solid transparent; transition: border-color .3s var(--ease); }
 nav a:hover { border-color: currentColor; }
@@ -74,7 +74,7 @@ footer { border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: 4
 .note dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; margin: 18px 0; font-size: 15px; border-top: 1px solid var(--line); padding-top: 16px; }
 .note dt { font: 500 11px/1.9 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .note dd { margin: 0; }
-.note blockquote { margin: 0; font-family: var(--serif); font-style: italic; font-size: 17px; border-left: 1px solid var(--accent); padding-left: 14px; }
+.note blockquote { margin: 0; font-family: var(--serif); font-style: italic; font-size: 19px; border-left: 1px solid var(--accent); padding-left: 14px; }
 
 .wordmark { margin: 0; text-align: center; white-space: nowrap; font: 300 11.2vw/.82 var(--sans); letter-spacing: -.03em;
   color: var(--cream); user-select: none; padding-bottom: 1.2vw; }
@@ -232,7 +232,7 @@ fieldset.field legend { float: left; width: 100%; padding: 0; margin-bottom: 8px
 .account { display: grid; grid-template-columns: 350px 1fr; gap: 48px; align-items: start; padding-top: 8px; padding-bottom: 120px; }
 .facts { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 10px 0; font-size: 15px; }
 .facts dd { margin: 0; text-align: right; font-weight: 600; }
-.panel blockquote, .record-box blockquote, .reviews blockquote { margin: 8px 0 0; font-family: var(--serif); font-style: italic; }
+.panel blockquote, .record-box blockquote, .reviews blockquote { margin: 8px 0 0; font-family: var(--serif); font-style: italic; font-size: 18px; }
 .record-box { max-width: 420px; margin-top: 8px; }
 .small-text { font-size: 14px; margin: 6px 0 0; }
 .notice { background: var(--soft); border-radius: 12px; padding: 12px 16px; margin: 16px 0 0; font-size: 15px; }
