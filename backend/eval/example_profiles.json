@@ -1,0 +1,4 @@
+{
+  "EXAMPLE_P01": {"mode": "rent", "city": "Noida", "work": [28.627, 77.365], "max_budget": 30000, "max_commute": 40, "people": 2, "persona": "young_professional"},
+  "EXAMPLE_P02": {"mode": "rent", "city": "Bengaluru", "work": [12.926, 77.676], "max_budget": 45000, "max_commute": 45, "people": 4, "persona": "family"}
+}

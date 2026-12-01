@@ -68,6 +68,11 @@ def init_db():
     Path(DB).parent.mkdir(parents=True, exist_ok=True)
     with closing(_con()) as con:
         con.executescript(SCHEMA)
+    # columns added after the first release; ALTER keeps existing accounts instead of needing a fresh DB
+    have = {c["name"] for c in rows("PRAGMA table_info(users)")}
+    for col, ddl in [("is_admin", "INTEGER NOT NULL DEFAULT 0"), ("verified", "INTEGER NOT NULL DEFAULT 0"), ("verify_note", "TEXT")]:
+        if col not in have:
+            write(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
 
 
 # ---------- passwords and sessions ----------
@@ -85,16 +90,33 @@ def sha(token: str) -> str:
 
 
 def start_session(resp: Response, user_id: int):
+    write("DELETE FROM sessions WHERE expires < ?", (time.time(),))  # tidy expired logins on each new one
     token = secrets.token_urlsafe(32)
     write("INSERT INTO sessions VALUES (?, ?, ?)", (sha(token), user_id, time.time() + SESSION_DAYS * 86400))
     resp.set_cookie("session", token, httponly=True, samesite="lax", secure=COOKIE_SECURE, max_age=SESSION_DAYS * 86400)
 
 
+USER_COLS = "u.id, u.name, u.email, u.role, u.is_admin, u.verified, u.verify_note"
+
+
 def current_user(session: Optional[str] = Cookie(None)):
-    u = session and row("""SELECT u.id, u.name, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id
-                           WHERE s.token_hash = ? AND s.expires > ?""", (sha(session), time.time()))
+    u = session and row(f"""SELECT {USER_COLS} FROM sessions s JOIN users u ON u.id = s.user_id
+                            WHERE s.token_hash = ? AND s.expires > ?""", (sha(session), time.time()))
     if not u:
         raise HTTPException(401, "Please log in")
+    return u
+
+
+def optional_user(session: Optional[str] = Cookie(None)):
+    try:
+        return current_user(session)
+    except HTTPException:
+        return None
+
+
+def require_admin(u=Depends(current_user)):
+    if not u["is_admin"]:
+        raise HTTPException(403, "Admins only")
     return u
 
 
@@ -193,7 +215,7 @@ def register(body: Register, response: Response):
     uid = write("INSERT INTO users (name, email, role, pw, created) VALUES (?, ?, ?, ?, ?)",
                 (body.name.strip(), email, body.role, hash_pw(body.password), time.time()))
     start_session(response, uid)
-    return {"id": uid, "name": body.name.strip(), "email": email, "role": body.role}
+    return row(f"SELECT {USER_COLS} FROM users u WHERE u.id = ?", (uid,))
 
 
 @router.post("/auth/login")
@@ -206,7 +228,7 @@ def login(body: Login, response: Response):
         FAILED_LOGINS.setdefault(email, []).append(time.time())
         raise HTTPException(401, "Wrong email or password")
     start_session(response, u["id"])
-    return {k: u[k] for k in ("id", "name", "email", "role")}
+    return row(f"SELECT {USER_COLS} FROM users u WHERE u.id = ?", (u["id"],))
 
 
 @router.post("/auth/logout")
@@ -220,6 +242,18 @@ def logout(response: Response, session: Optional[str] = Cookie(None)):
 @router.get("/auth/me")
 def me(u=Depends(current_user)):
     return u
+
+
+class VerifyRequest(BaseModel):
+    proof: str = Field(min_length=10, max_length=300)
+
+
+@router.post("/owner/verification")
+def request_verification(body: VerifyRequest, u=Depends(current_user)):
+    if u["role"] != "owner":
+        raise HTTPException(403, "Only owners can be verified")
+    write("UPDATE users SET verify_note = ? WHERE id = ?", (body.proof.strip(), u["id"]))
+    return {"ok": True}
 
 
 @router.get("/users/{uid}/record")
@@ -238,6 +272,8 @@ def add_stay(body: NewStay, u=Depends(current_user)):
         raise HTTPException(404, "No tenant account with that email. Ask them to sign up first.")
     if body.start_date > date.today():
         raise HTTPException(422, "Move-in date cannot be in the future")
+    if row("SELECT COUNT(*) AS n FROM tenancies WHERE owner_id = ? AND status = 'pending'", (u["id"],))["n"] >= 10:
+        raise HTTPException(429, "You have 10 stays waiting for tenants to confirm. Wait for those first.")
     tid = write("INSERT INTO tenancies (owner_id, tenant_id, home, start_date) VALUES (?, ?, ?, ?)",
                 (u["id"], tenant["id"], body.home.strip(), body.start_date.isoformat()))
     return {"id": tid}

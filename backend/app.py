@@ -1,20 +1,29 @@
-"""AI HomeConnect API. Run: uvicorn app:app --reload"""
-import json
-from pathlib import Path
+"""AI HomeConnect API. Dev: uvicorn app:app --reload   Production (API + built website): uvicorn server:root"""
+import time
 from typing import Dict, List, Literal, Optional, Tuple
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from accounts import init_db, router as accounts_router
+import admin
+import listings
+from accounts import init_db, optional_user, router as accounts_router, write
+from costs import costs
+from nlp import parse
 from scoring import KEYS, PERSONAS, recommend
 
-DATA = json.loads((Path(__file__).parent / "data" / "listings.json").read_text())
-BY_ID = {l["id"]: l for l in DATA["listings"]}
-
 init_db()
+listings.init_listings()
 app = FastAPI(title="AI HomeConnect")
 app.include_router(accounts_router)
+app.include_router(listings.router)
+app.include_router(admin.router)
+
+
+class Household(BaseModel):
+    bachelor: bool = False
+    non_veg: bool = False
+    pets: bool = False
 
 
 class Profile(BaseModel):
@@ -29,6 +38,7 @@ class Profile(BaseModel):
     possession: List[Literal["ready", "under_construction"]] = []
     amenities: List[str] = []
     strict_amenities: bool = False
+    household: Household = Household()
     persona: Optional[Literal["young_professional", "family", "investor", "remote_worker"]] = None
     weights: Dict[str, float] = {}
     saved_ids: List[int] = []
@@ -37,25 +47,35 @@ class Profile(BaseModel):
 
 @app.get("/meta")
 def meta():
-    return {"note": DATA["note"], "cities": list(DATA["hubs"]), "hubs": DATA["hubs"],
-            "amenities": DATA["amenities"], "personas": PERSONAS}
-
-
-@app.get("/listings")
-def listings(city: Optional[str] = None, mode: Optional[str] = None):
-    return [l for l in DATA["listings"] if (not city or l["city"] == city) and (not mode or l["mode"] == mode)]
+    return {"note": listings.SEED["note"], "cities": list(listings.SEED["hubs"]), "hubs": listings.SEED["hubs"],
+            "amenities": listings.AMENITIES, "personas": PERSONAS}
 
 
 @app.post("/recommend")
-def recommend_route(p: Profile):
-    if p.city not in DATA["hubs"]:
-        raise HTTPException(422, f"unknown city, choose one of {list(DATA['hubs'])}")
+def recommend_route(p: Profile, u=Depends(optional_user)):
+    if p.city not in listings.SEED["hubs"]:
+        raise HTTPException(422, f"unknown city, choose one of {list(listings.SEED['hubs'])}")
     weights = {**PERSONAS.get(p.persona or "", {}), **p.weights}  # explicit sliders override the preset
     if not weights:
         weights = PERSONAS["young_professional"]
     bad = [k for k, v in weights.items() if k not in KEYS or not 0 <= v <= 5]
     if bad:
         raise HTTPException(422, f"invalid weights: {bad} (keys {KEYS}, values 0-5)")
-    saved = [BY_ID[i] for i in p.saved_ids if i in BY_ID]
-    profile = {**p.dict(), "weights": weights}
-    return recommend(DATA["listings"], profile, saved, p.limit)
+    all_listings = listings.load()
+    by_id = {l["id"]: l for l in all_listings}
+    saved = [by_id[i] for i in p.saved_ids if i in by_id]
+    write("INSERT INTO search_events (user_id, city, mode, budget, created) VALUES (?, ?, ?, ?, ?)",
+          (u and u["id"], p.city, p.mode, p.max_budget, time.time()))
+    results = recommend(all_listings, {**p.model_dump(), "weights": weights}, saved, p.limit)
+    for r in results:
+        r["costs"] = costs(r["listing"])
+    return results
+
+
+class Query(BaseModel):
+    q: str = Field(min_length=1, max_length=300)
+
+
+@app.post("/nlp/parse")
+def nlp_parse(body: Query):
+    return parse(body.q)

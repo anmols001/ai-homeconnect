@@ -47,7 +47,15 @@ def passes(l, p):
             and (not p.get("bhk") or l["bhk"] in p["bhk"])
             and (not p.get("furnishing") or l["furnishing"] in p["furnishing"])
             and (not p.get("possession") or l["possession"] in p["possession"])
-            and (not p.get("strict_amenities") or set(p.get("amenities") or []) <= set(l["amenities"])))
+            and (not p.get("strict_amenities") or set(p.get("amenities") or []) <= set(l["amenities"]))
+            and rules_allow(l.get("rules") or {}, p.get("household") or {}))
+
+
+def rules_allow(rules, household):
+    """Hide homes whose house rules would turn this household away."""
+    return not ((household.get("bachelor") and rules.get("bachelors_ok") is False)
+                or (household.get("non_veg") and rules.get("veg_only"))
+                or (household.get("pets") and rules.get("pets_ok") is False))
 
 
 def sub_scores(l, p):

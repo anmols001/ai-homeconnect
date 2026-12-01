@@ -40,6 +40,15 @@ HUBS = {
 AMENITIES = ["gym", "pool", "parking", "lift", "security", "power_backup", "clubhouse", "park", "metro_nearby"]
 
 
+RULES_RNG = random.Random(7)  # separate generator so adding rules did not change any earlier sample values
+
+
+def sample_rules():
+    r = RULES_RNG
+    return {"bachelors_ok": r.random() > .3, "veg_only": r.random() < .2, "pets_ok": r.random() > .5,
+            "gate_closes": r.choice([None, None, "22:00", "23:00"])}
+
+
 def r10(base):
     return max(1, min(10, base + random.randint(-1, 1)))
 
@@ -67,6 +76,7 @@ def build():
                     "furnishing": random.choice(["unfurnished", "semi", "full"]),
                     "possession": "ready" if mode == "rent" else random.choice(["ready", "ready", "under_construction"]),
                     "amenities": sorted(ams), "growth": growth, **ratings, "sample": True,
+                    "rules": sample_rules() if mode == "rent" else {},
                 })
                 i += 1
     return {"note": "SAMPLE DATA - synthetic listings for demonstration, not real properties",
