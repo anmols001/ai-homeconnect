@@ -12,6 +12,9 @@ A broker-free rental platform. Tenants rent straight from owners and see homes r
 | Fit score out of 100, with reasons and trade-offs | Add a tenant to a stay and close it at move-out | Review homes reported as brokers or fake (3 reports hide a home) |
 | Homes whose rules would refuse you are hidden (bachelors, veg only, pets) | Get verified with a bill or property tax ID | Analytics: searches, budgets, cities, most-saved homes |
 | Move-in money (deposit), or EMI, income needed and 5-year value | Two-way review record | Import listings from CSV |
+| **Notes from past tenants**: water hours, power cuts, monsoon flooding, phone signal, noise | Link a stay to a listed home so tenants' notes attach to it | |
+| **"To see more homes" tips**: the smallest change (budget, commute, a must-have) that adds homes within your limits | Cancel a stay added by mistake | |
+| **Flatmate match** with reasons; contact shown only when both say yes | | |
 | Save, compare up to 3, map with 5/10/15 km rings | | |
 | Two-way blind reviews and a public record | | |
 
@@ -26,11 +29,15 @@ flowchart LR
   A --> L[listings.py<br/>homes, rules, saves, reports]
   A --> AC[accounts.py<br/>login, stays, blind reviews]
   A --> AD[admin.py<br/>verify, reports, analytics, CSV]
-  L & AC & AD --> DB[(SQLite<br/>app.db)]
+  A --> FM[flatmates.py<br/>habit matching, mutual interest]
+  A --> TP[tips.py<br/>what would change my result]
+  L & AC & AD & FM --> DB[(SQLite<br/>app.db)]
 ```
 
 - **Ranking** (`backend/scoring.py`): filter by mode, city, budget (up to 1.25×), BHK, furnishing, house rules. Then a weighted average of 10 sub-scores (budget, commute, schools, safety, transit, green, lifestyle, growth, amenities, space), plus up to +6 for homes like ones you saved. The top strengths and trade-offs are returned as plain text.
-- **Reviews** (`backend/accounts.py`): owner adds stay → tenant confirms → either side marks moved out → both answer fixed questions. Reviews are revealed when both are in, or 14 days after move-out.
+- **Reviews** (`backend/accounts.py`): owner adds stay → tenant confirms → either side marks moved out → both answer fixed questions. Reviews are revealed when both are in, or 14 days after move-out. For a stay linked to a listed home, the tenant also answers facts about the home (water, power cuts, monsoon, signal, noise). These are kept apart from the owner's record and shown, averaged, on the home in search.
+- **Tips** (`backend/tips.py`): re-runs the search with one setting relaxed (budget up to +30%, commute up to +30 min, dropping a must-have, any size or furnishing) and counts extra homes within the stated budget and commute. Homes up to 25% over budget are still ranked but do not count.
+- **Flatmates** (`backend/flatmates.py`): six sub-scores (sleep, food, smoking, tidiness, guests, budget) with weights, strengths and trade-offs, like home ranking. Hard rules hide a smoker-indoors vs smoke-free pairing and same-gender-only preferences, in both directions.
 - **Security**: passwords hashed with PBKDF2-SHA256 (310k rounds, salted); sessions as random tokens in an httpOnly, SameSite=Lax cookie (only a hash is stored); login rate limit; input validated with Pydantic; admins made only from the command line.
 
 ## Run it locally (about 5 minutes)
@@ -58,7 +65,7 @@ Open http://localhost:5173. The database (`backend/data/app.db`) is created on f
 ## Tests
 
 ```bash
-cd backend && .venv/bin/pytest -q        # 24 tests: scoring, login, reviews, listings, rules, admin, parser, costs, metrics
+cd backend && .venv/bin/pytest -q        # 37 tests: scoring, login, reviews, living notes, listings, rules, admin, parser, costs, tips, flatmates, metrics
 cd frontend && npm run lint && npm run build
 ```
 
@@ -83,14 +90,17 @@ The database must sit on a **persistent volume** (`/data`). Hosts that wipe the 
 
 ```
 backend/   app.py (API) · server.py (production) · scoring.py · listings.py · accounts.py · admin.py
-           nlp.py (text search) · costs.py (EMI, deposit) · evaluate.py · seed.py · make_admin.py · test_*.py
-frontend/  src/: Landing, Search, HomeMap, Auth, Account, OwnerHomes, Admin, api.ts, index.css
+           nlp.py (text search) · costs.py (EMI, deposit) · tips.py · flatmates.py · evaluate.py · seed.py
+           make_admin.py · reset_password.py · test_*.py
+frontend/  src/: Landing, Search, HomeMap, Flatmates, Auth, Account, OwnerHomes, Admin, api.ts, index.css
 ```
 
 ## Known limits and future work
 
 - Sample listings are synthetic. Locality ratings (schools, safety, transit) are made up and need real data.
 - Commute is straight-line distance × 1.35, not real routes.
+- Flatmate matching has no messaging: after both people say yes, they contact each other by email.
+- Notes about a home only exist for homes whose owner links stays to a listing, and sample homes have none.
 - No "forgot password" yet: it needs an email service. Until then, `python reset_password.py EMAIL` in `backend` gives the person a new one-time password.
 - Text search is rule-based. The next step is an LLM with a strict JSON schema, keeping the rules as a fallback.
 - Learned ranking (LightGBM LambdaRank) and collaborative filtering need real click and save data first.

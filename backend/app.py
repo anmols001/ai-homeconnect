@@ -6,18 +6,22 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 import admin
+import flatmates
 import listings
-from accounts import init_db, optional_user, router as accounts_router, write
+from accounts import init_db, living_for, optional_user, router as accounts_router, write
 from costs import costs
 from nlp import parse
 from scoring import KEYS, PERSONAS, recommend
+from tips import tips
 
 init_db()
 listings.init_listings()
+flatmates.init_flatmates()
 app = FastAPI(title="AI HomeConnect")
 app.include_router(accounts_router)
 app.include_router(listings.router)
 app.include_router(admin.router)
+app.include_router(flatmates.router)
 
 
 class Household(BaseModel):
@@ -51,25 +55,36 @@ def meta():
             "amenities": listings.AMENITIES, "personas": PERSONAS}
 
 
-@app.post("/recommend")
-def recommend_route(p: Profile, u=Depends(optional_user)):
+def prepare(p: Profile) -> dict:
+    """Validate the search and fill in the weights (explicit sliders override the persona preset)."""
     if p.city not in listings.SEED["hubs"]:
         raise HTTPException(422, f"unknown city, choose one of {list(listings.SEED['hubs'])}")
-    weights = {**PERSONAS.get(p.persona or "", {}), **p.weights}  # explicit sliders override the preset
-    if not weights:
-        weights = PERSONAS["young_professional"]
+    weights = {**PERSONAS.get(p.persona or "", {}), **p.weights} or PERSONAS["young_professional"]
     bad = [k for k, v in weights.items() if k not in KEYS or not 0 <= v <= 5]
     if bad:
         raise HTTPException(422, f"invalid weights: {bad} (keys {KEYS}, values 0-5)")
+    return {**p.model_dump(), "weights": weights}
+
+
+@app.post("/recommend")
+def recommend_route(p: Profile, u=Depends(optional_user)):
+    profile = prepare(p)
     all_listings = listings.load()
     by_id = {l["id"]: l for l in all_listings}
     saved = [by_id[i] for i in p.saved_ids if i in by_id]
     write("INSERT INTO search_events (user_id, city, mode, budget, created) VALUES (?, ?, ?, ?, ?)",
           (u and u["id"], p.city, p.mode, p.max_budget, time.time()))
-    results = recommend(all_listings, {**p.model_dump(), "weights": weights}, saved, p.limit)
+    results = recommend(all_listings, profile, saved, p.limit)
+    notes = living_for([r["listing"]["id"] for r in results])
     for r in results:
         r["costs"] = costs(r["listing"])
+        r["living"] = notes.get(r["listing"]["id"])
     return results
+
+
+@app.post("/recommend/tips")
+def recommend_tips(p: Profile):
+    return tips(listings.load(), prepare(p))
 
 
 class Query(BaseModel):

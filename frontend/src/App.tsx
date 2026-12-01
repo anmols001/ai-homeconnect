@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import Account from './Account'
 import { api, type User } from './api'
 import Auth from './Auth'
+import Flatmates from './Flatmates'
 import Landing from './Landing'
 import Search from './Search'
 
@@ -29,10 +30,11 @@ export default function App() {
   const needsLogin = (page: JSX.Element) => (user === undefined ? null : user ? page : <Auth onDone={setUser} />)
   const view = at('#/search') ? <Search user={user} />
     : at('#/login') ? <Auth onDone={setUser} />
-      : at('#/account') ? needsLogin(<Account user={user!} onLogout={() => setUser(null)} />)
+      : at('#/account') ? needsLogin(<Account user={user!} onLogout={() => setUser(null)} onUser={setUser} />)
+        : at('#/flatmates') ? needsLogin(<Flatmates user={user!} />)
         : at('#/admin') ? needsLogin(user?.is_admin ? <Suspense fallback={null}><Admin /></Suspense> : <main className="wrap"><p className="lede">This page is for admins only.</p></main>)
           : <Landing />
-  const landing = !['#/search', '#/login', '#/account', '#/admin'].some(at)
+  const landing = !['#/search', '#/login', '#/account', '#/admin', '#/flatmates'].some(at)
 
   return (
     <div className={landing ? 'page landing' : 'page'}>
@@ -40,6 +42,7 @@ export default function App() {
         <a className="brand" href="#/">AI Home<span>Connect</span></a>
         <nav className="mono nav">
           <a href="#/search">Find a home</a>
+          {user?.role === 'tenant' ? <a href="#/flatmates">Flatmates</a> : null}
           {user?.is_admin ? <a href="#/admin">Admin</a> : null}
           {user ? <a href="#/account">{user.role === 'owner' ? 'My homes' : 'My stays'}</a> : <a href="#/login">Log in</a>}
         </nav>

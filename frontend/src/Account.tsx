@@ -26,7 +26,7 @@ type Answers = Record<string, number | boolean | string>
 type Review = { answers: Answers; comment: string; created: number }
 type HomeRecord = { count: number; scores: Record<string, number>; comments: string[] }
 type Stay = {
-  id: number; home: string; start_date: string; end_date: string | null; status: 'pending' | 'active' | 'ended'
+  id: number; listing_id: number | null; home: string; start_date: string; end_date: string | null; status: 'pending' | 'active' | 'ended'
   i_am: Role; other: { id: number; name: string; role: Role }; other_record: HomeRecord
   my_review: Review | null; their_review: Review | null; their_review_in: boolean; reveal_on: string | null
 }
@@ -85,16 +85,37 @@ function ReviewView({ r, writer }: { r: Review; writer: Role }) {
   )
 }
 
+const MONSOON: [string, string][] = [['No', 'none'], ['Sometimes', 'sometimes'], ['Badly', 'badly'], ['Did not live through one', 'na']]
+const ONE_TO_FIVE: [string, number][] = [1, 2, 3, 4, 5].map((n) => [String(n), n])
+
+function Pills({ name, options: opts, value, onChange }: { name: string; options: [string, string | number][]; value: unknown; onChange: (v: string | number) => void }) {
+  return (
+    <div className="pills">
+      {opts.map(([label, v]) => (
+        <label key={label}><input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} /><span>{label}</span></label>
+      ))}
+    </div>
+  )
+}
+
 function ReviewForm({ stay, onSubmit }: { stay: Stay; onSubmit: (body: object) => void }) {
   const qs = QUESTIONS[stay.i_am]
+  const needsLiving = stay.i_am === 'tenant' && stay.listing_id !== null // notes about a home on the platform help the next tenant
   const [a, setA] = useState<Answers>({})
+  const [lv, setLv] = useState<Record<string, string | number>>({})
   const [comment, setComment] = useState('')
   const [err, setErr] = useState('')
 
   function submit(e: FormEvent) {
     e.preventDefault()
     if (qs.some((q) => a[q.key] === undefined)) return setErr('Please answer every question.')
-    onSubmit({ ...a, comment })
+    if (needsLiving && ['water_hours', 'power_cuts', 'monsoon', 'signal', 'quiet'].some((k) => lv[k] === undefined || lv[k] === '')) {
+      return setErr('Please fill in the notes about the home.')
+    }
+    onSubmit({
+      ...a, comment,
+      ...(needsLiving ? { living: { water_hours: Number(lv.water_hours), power_cuts: Number(lv.power_cuts), monsoon: lv.monsoon, signal: lv.signal, quiet: lv.quiet } } : {}),
+    })
   }
 
   return (
@@ -103,16 +124,24 @@ function ReviewForm({ stay, onSubmit }: { stay: Stay; onSubmit: (body: object) =
       {qs.map((q) => (
         <fieldset key={q.key} className="q">
           <legend>{q.text}{q.kind === 'rating' && <span className="faint"> 1 = poor, 5 = great</span>}</legend>
-          <div className="pills">
-            {options(q).map(([label, v]) => (
-              <label key={label}>
-                <input type="radio" name={`${stay.id}-${q.key}`} checked={a[q.key] === v} onChange={() => setA({ ...a, [q.key]: v })} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
+          <Pills name={`${stay.id}-${q.key}`} options={options(q) as [string, string | number][]} value={a[q.key]} onChange={(v) => setA({ ...a, [q.key]: v })} />
         </fieldset>
       ))}
+      {needsLiving && (
+        <div className="living-form">
+          <p className="mono">About the home · this helps the next tenant</p>
+          <label className="q">Hours of running water a day
+            <input type="number" min={0} max={24} value={lv.water_hours ?? ''} onChange={(e) => setLv({ ...lv, water_hours: e.target.value })} /></label>
+          <label className="q">Power cuts in a typical month
+            <input type="number" min={0} max={60} value={lv.power_cuts ?? ''} onChange={(e) => setLv({ ...lv, power_cuts: e.target.value })} /></label>
+          <fieldset className="q"><legend>Did the lane flood in the monsoon?</legend>
+            <Pills name={`${stay.id}-monsoon`} options={MONSOON} value={lv.monsoon} onChange={(v) => setLv({ ...lv, monsoon: v })} /></fieldset>
+          <fieldset className="q"><legend>Phone network inside the home <span className="faint">1 = none, 5 = great</span></legend>
+            <Pills name={`${stay.id}-signal`} options={ONE_TO_FIVE} value={lv.signal} onChange={(v) => setLv({ ...lv, signal: v })} /></fieldset>
+          <fieldset className="q"><legend>How quiet was it? <span className="faint">1 = noisy, 5 = very quiet</span></legend>
+            <Pills name={`${stay.id}-quiet`} options={ONE_TO_FIVE} value={lv.quiet} onChange={(v) => setLv({ ...lv, quiet: v })} /></fieldset>
+        </div>
+      )}
       <label className="q">Anything else? (optional)
         <textarea maxLength={500} rows={3} value={comment} onChange={(e) => setComment(e.target.value)} /></label>
       {err && <p role="alert" className="error">{err}</p>}
@@ -143,7 +172,12 @@ function StayCard({ s, act }: { s: Stay; act: (path: string, body?: object) => P
             <button className="link" onClick={() => act(`/tenancies/${s.id}/decline`)}>No, not me</button>
           </div>
         )}
-        {s.status === 'pending' && s.i_am === 'owner' && <p className="notice">Waiting for {s.other.name} to confirm they rent this home.</p>}
+        {s.status === 'pending' && s.i_am === 'owner' && (
+          <div className="stay-actions">
+            <p className="notice">Waiting for {s.other.name} to confirm they rent this home.</p>
+            <button className="link" onClick={() => act(`/tenancies/${s.id}/cancel`)}>Cancel this stay (added by mistake)</button>
+          </div>
+        )}
         {s.status === 'active' && (
           <form className="stay-actions" onSubmit={(e) => { e.preventDefault(); act(`/tenancies/${s.id}/end`, { end_date: new FormData(e.currentTarget).get('end_date') }) }}>
             <label>Moved out on <input type="date" name="end_date" required defaultValue={today()} min={s.start_date} max={today()} /></label>
@@ -167,24 +201,72 @@ function StayCard({ s, act }: { s: Stay; act: (path: string, body?: object) => P
 }
 
 function AddStay({ onAdd }: { onAdd: (body: object) => Promise<boolean> }) {
+  const [mine, setMine] = useState<{ id: number; title: string; city: string }[]>([])
+  const [lid, setLid] = useState('')
+  const loadMine = useCallback(() => { api<typeof mine>('/listings/mine').then(setMine).catch(() => undefined) }, [])
+  useEffect(loadMine, [loadMine])
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
-    if (await onAdd(Object.fromEntries(new FormData(form)))) form.reset()
+    const fd = new FormData(form)
+    const body: Record<string, unknown> = { tenant_email: fd.get('tenant_email'), start_date: fd.get('start_date'), home: fd.get('home') }
+    if (lid) body.listing_id = Number(lid)
+    if (await onAdd(body)) { form.reset(); setLid('') }
   }
   return (
     <form onSubmit={submit}>
       <div className="field sub"><span className="mono">Add a tenant</span>
         <p className="faint small-text">They need a tenant account. They confirm the stay from their side.</p></div>
       <label className="field"><span className="mono">Tenant’s email</span><input name="tenant_email" type="email" required /></label>
-      <label className="field"><span className="mono">Home address</span><input name="home" required minLength={5} maxLength={200} placeholder="Flat 4B, Sector 62, Noida" /></label>
+      <label className="field sel"><span className="mono">Which home</span>
+        <select value={lid} onFocus={loadMine} onChange={(e) => setLid(e.target.value)}>
+          <option value="">Not listed here · I’ll type the address</option>
+          {mine.map((l) => <option key={l.id} value={l.id}>{l.title}, {l.city}</option>)}
+        </select></label>
+      <label className="field"><span className="mono">Home address{lid ? ' (optional)' : ''}</span>
+        <input name="home" required={!lid} maxLength={200} placeholder="Flat 4B, Sector 62, Noida" /></label>
       <label className="field"><span className="mono">Moved in on</span><input name="start_date" type="date" required max={today()} /></label>
       <button className="panel-go"><span>Add tenant</span><span aria-hidden="true">→</span></button>
     </form>
   )
 }
 
-export default function Account({ user, onLogout }: { user: User; onLogout: () => void }) {
+function Settings({ user, onUser }: { user: User; onUser: (u: User) => void }) {
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const done = (m: string) => { setMsg(m); setErr('') }
+
+  async function rename(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    try { onUser(await api<User>('/auth/profile', { name: new FormData(e.currentTarget).get('name') })); done('Name saved.') } catch (x) { setMsg(''); setErr((x as Error).message) }
+  }
+  async function changePassword(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const fd = new FormData(form)
+    try { await api('/auth/password', { current: fd.get('current'), new: fd.get('new') }); form.reset(); done('Password changed. Other devices were logged out.') }
+    catch (x) { setMsg(''); setErr((x as Error).message) }
+  }
+  return (
+    <details className="field more settings">
+      <summary className="mono">Account settings</summary>
+      <form className="prefs" onSubmit={rename}>
+        <label>Your name<input name="name" required minLength={2} maxLength={60} defaultValue={user.name} autoComplete="name" /></label>
+        <button className="mono">Save name</button>
+      </form>
+      <form className="prefs" onSubmit={changePassword}>
+        <label>Current password<input name="current" type="password" required autoComplete="current-password" /></label>
+        <label>New password (8 or more characters)<input name="new" type="password" required minLength={8} autoComplete="new-password" /></label>
+        <button className="mono">Change password</button>
+      </form>
+      {msg && <p role="status" className="small-text">{msg}</p>}
+      {err && <p role="alert" className="form-error small-text">{err}</p>}
+    </details>
+  )
+}
+
+export default function Account({ user, onLogout, onUser }: { user: User; onLogout: () => void; onUser: (u: User) => void }) {
   const [stays, setStays] = useState<Stay[]>()
   const [rec, setRec] = useState<HomeRecord>()
   const [error, setError] = useState('')
@@ -220,6 +302,7 @@ export default function Account({ user, onLogout }: { user: User; onLogout: () =
         </div>
         {user.role === 'owner' && <Verification user={user} />}
         {user.role === 'owner' && <AddStay onAdd={(b) => act('/tenancies', b)} />}
+        <Settings user={user} onUser={onUser} />
       </aside>
 
       <div className="results-col">

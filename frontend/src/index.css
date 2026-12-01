@@ -304,3 +304,26 @@ label.q { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .admin-block { border-top: 1px solid var(--line); padding: 24px 0; }
 .csv { width: 100%; font: 13px/1.5 ui-monospace, monospace; margin: 10px 0 0; }
 .field .pills { clear: both; }
+
+/* tips, living notes, flatmates, settings */
+.tips { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin: 0 0 20px; animation: rise .5s var(--ease) both; }
+.tips ul { list-style: none; padding: 0; margin: 8px 0 0; }
+.tips li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.tips li:first-child { border-top: 0; }
+.living { margin-top: 14px; padding: 12px 16px; background: var(--soft); border-radius: 12px; max-width: 460px; }
+.living .facts { grid-template-columns: auto 1fr; margin: 8px 0 0; font-size: 14px; }
+.living .facts dd { text-align: left; font-weight: 500; }
+.living-form { border-top: 1px solid var(--line); padding-top: 14px; margin: 4px 0 18px; }
+.living-form .mono { margin-bottom: 12px; }
+.q input[type='number'] { width: 120px; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.settings .prefs { padding-bottom: 14px; border-bottom: 1px solid var(--panel-line); }
+.settings .prefs:last-of-type { border-bottom: 0; }
+.prefs input:not([type='range']):not([type='radio']):not([type='checkbox']) { font: inherit; color: var(--panel-ink); background: transparent;
+  border: 1px solid var(--panel-line); border-radius: 8px; padding: 7px 9px; }
+.settings button { justify-self: start; background: var(--panel-ink); color: var(--panel); border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; font-size: 11px; }
+.check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 14px; color: var(--panel-muted); }
+.check input { accent-color: var(--hero-a); }
+.panel-remove { display: block; width: 100%; background: none; border: 0; border-top: 1px solid var(--panel-line); color: var(--panel-muted); padding: 14px 22px; cursor: pointer; text-align: left; font-size: 11px; }
+.panel-remove:hover { color: #ffb4a8; }
+.about { margin: 10px 0 0; font-family: var(--serif); font-style: italic; }
+.home .notice a { color: inherit; font-weight: 600; }

@@ -69,10 +69,16 @@ def init_db():
     with closing(_con()) as con:
         con.executescript(SCHEMA)
     # columns added after the first release; ALTER keeps existing accounts instead of needing a fresh DB
-    have = {c["name"] for c in rows("PRAGMA table_info(users)")}
-    for col, ddl in [("is_admin", "INTEGER NOT NULL DEFAULT 0"), ("verified", "INTEGER NOT NULL DEFAULT 0"), ("verify_note", "TEXT")]:
-        if col not in have:
-            write(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+    migrations = {
+        "users": [("is_admin", "INTEGER NOT NULL DEFAULT 0"), ("verified", "INTEGER NOT NULL DEFAULT 0"), ("verify_note", "TEXT")],
+        "tenancies": [("listing_id", "INTEGER REFERENCES listings(id)")],
+        "reviews": [("living", "TEXT")],
+    }
+    for table, cols in migrations.items():
+        have = {c["name"] for c in rows(f"PRAGMA table_info({table})")}
+        for col, ddl in cols:
+            if col not in have:
+                write(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
 
 
 # ---------- passwords and sessions ----------
@@ -148,7 +154,8 @@ class Login(BaseModel):
 
 class NewStay(BaseModel):
     tenant_email: str = Field(pattern=EMAIL, max_length=120)
-    home: str = Field(min_length=5, max_length=200)
+    listing_id: Optional[int] = None  # one of the owner's listed homes; lets the tenant's notes about living there attach to it
+    home: str = Field("", max_length=200)
     start_date: date
 
 
@@ -156,8 +163,18 @@ class EndStay(BaseModel):
     end_date: date
 
 
+class Living(BaseModel):  # facts about the home itself, shown to future tenants
+    model_config = ConfigDict(extra="forbid")
+    water_hours: int = Field(ge=0, le=24)  # hours of running water a day
+    power_cuts: int = Field(ge=0, le=60)  # per month
+    monsoon: Literal["none", "sometimes", "badly", "na"]  # waterlogging; na = did not live through a monsoon
+    signal: int = Field(ge=1, le=5)  # phone network inside the home
+    quiet: int = Field(ge=1, le=5)  # 5 = very quiet
+
+
 class TenantReview(BaseModel):  # written by the tenant, about the owner
     model_config = ConfigDict(extra="forbid")
+    living: Optional[Living] = None
     repairs: int = Field(ge=1, le=5)
     as_listed: int = Field(ge=1, le=5)
     deposit: Literal["full", "partly", "no"]
@@ -194,6 +211,29 @@ def record(user_id: int):
     scores = {k: round(sum((v == "full") if isinstance(v, str) else v for v in (a[k] for a in answers)) / len(answers), 2)
               for k in (answers[0] if answers else {})}
     return {"count": len(shown), "scores": scores, "comments": [r["comment"] for r in shown if r["comment"]][:5]}
+
+
+def living_for(listing_ids: List[int]) -> dict:
+    """Averages of the revealed 'living there' notes, per listing id. Listings with no notes are left out."""
+    if not listing_ids:
+        return {}
+    marks = ",".join("?" * len(listing_ids))  # only '?' placeholders are built into the SQL; ids go in as parameters
+    rs = rows(f"""SELECT t.listing_id, r.living, t.ended_at,
+                         (SELECT COUNT(*) FROM reviews x WHERE x.tenancy_id = r.tenancy_id) AS n
+                  FROM reviews r JOIN tenancies t ON t.id = r.tenancy_id
+                  WHERE r.living IS NOT NULL AND t.listing_id IN ({marks})""", tuple(listing_ids))
+    grouped: dict = {}
+    for r in rs:
+        if is_revealed(r["n"], r["ended_at"]):
+            grouped.setdefault(r["listing_id"], []).append(json.loads(r["living"]))
+    out = {}
+    for lid, items in grouped.items():
+        n = len(items)
+        avg = lambda k: round(sum(i[k] for i in items) / n, 1)  # noqa: E731
+        rain = [i["monsoon"] for i in items if i["monsoon"] != "na"]
+        out[lid] = {"count": n, "water_hours": avg("water_hours"), "power_cuts": avg("power_cuts"), "signal": avg("signal"),
+                    "quiet": avg("quiet"), "monsoon": {k: rain.count(k) for k in ("none", "sometimes", "badly")}}
+    return out
 
 
 def party_stay(tid: int, u):
@@ -244,6 +284,34 @@ def me(u=Depends(current_user)):
     return u
 
 
+class ChangePassword(BaseModel):
+    current: str
+    new: str = Field(min_length=8, max_length=128)
+
+
+@router.post("/auth/password")
+def change_password(body: ChangePassword, response: Response, u=Depends(current_user)):
+    if too_many_attempts(u["email"]):
+        raise HTTPException(429, "Too many wrong attempts. Try again in 15 minutes.")
+    if not check_pw(body.current, row("SELECT pw FROM users WHERE id = ?", (u["id"],))["pw"]):
+        FAILED_LOGINS.setdefault(u["email"], []).append(time.time())
+        raise HTTPException(403, "Your current password is wrong")
+    write("UPDATE users SET pw = ? WHERE id = ?", (hash_pw(body.new), u["id"]))
+    write("DELETE FROM sessions WHERE user_id = ?", (u["id"],))  # logs out every other device
+    start_session(response, u["id"])
+    return {"ok": True}
+
+
+class EditProfile(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+
+
+@router.post("/auth/profile")
+def edit_profile(body: EditProfile, u=Depends(current_user)):
+    write("UPDATE users SET name = ? WHERE id = ?", (body.name.strip(), u["id"]))
+    return row(f"SELECT {USER_COLS} FROM users u WHERE u.id = ?", (u["id"],))
+
+
 class VerifyRequest(BaseModel):
     proof: str = Field(min_length=10, max_length=300)
 
@@ -274,8 +342,16 @@ def add_stay(body: NewStay, u=Depends(current_user)):
         raise HTTPException(422, "Move-in date cannot be in the future")
     if row("SELECT COUNT(*) AS n FROM tenancies WHERE owner_id = ? AND status = 'pending'", (u["id"],))["n"] >= 10:
         raise HTTPException(429, "You have 10 stays waiting for tenants to confirm. Wait for those first.")
-    tid = write("INSERT INTO tenancies (owner_id, tenant_id, home, start_date) VALUES (?, ?, ?, ?)",
-                (u["id"], tenant["id"], body.home.strip(), body.start_date.isoformat()))
+    home = body.home.strip()
+    if body.listing_id is not None:
+        l = row("SELECT title, city, owner_id FROM listings WHERE id = ?", (body.listing_id,))
+        if not l or l["owner_id"] != u["id"]:
+            raise HTTPException(403, "Pick one of your own listed homes")
+        home = home or f"{l['title']}, {l['city']}"
+    elif len(home) < 5:
+        raise HTTPException(422, "Enter the home's address, or pick one of your listed homes")
+    tid = write("INSERT INTO tenancies (owner_id, tenant_id, listing_id, home, start_date) VALUES (?, ?, ?, ?, ?)",
+                (u["id"], tenant["id"], body.listing_id, home, body.start_date.isoformat()))
     return {"id": tid}
 
 
@@ -295,6 +371,15 @@ def decline_stay(tid: int, u=Depends(current_user)):
     t = party_stay(tid, u)
     if u["id"] != t["tenant_id"] or t["status"] != "pending":
         raise HTTPException(409, "Only a tenant can decline a stay they have not confirmed")
+    write("DELETE FROM tenancies WHERE id = ?", (tid,))
+    return {"ok": True}
+
+
+@router.post("/tenancies/{tid}/cancel")
+def cancel_stay(tid: int, u=Depends(current_user)):
+    t = party_stay(tid, u)
+    if u["id"] != t["owner_id"] or t["status"] != "pending":
+        raise HTTPException(409, "Only the owner can cancel a stay the tenant has not confirmed yet")
     write("DELETE FROM tenancies WHERE id = ?", (tid,))
     return {"ok": True}
 
@@ -322,9 +407,13 @@ def review_stay(tid: int, body: dict, u=Depends(current_user)):
     except ValidationError as e:
         raise HTTPException(422, "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()))
     comment = data.pop("comment").strip()
+    living = data.pop("living", None) if is_tenant else None
+    if is_tenant and t["listing_id"] and living is None:
+        raise HTTPException(422, "Please fill in the notes about living in the home. Future tenants rely on them.")
     try:
-        write("INSERT INTO reviews (tenancy_id, author_id, subject_id, answers, comment, created) VALUES (?, ?, ?, ?, ?, ?)",
-              (tid, u["id"], t["owner_id"] if is_tenant else t["tenant_id"], json.dumps(data), comment, time.time()))
+        write("INSERT INTO reviews (tenancy_id, author_id, subject_id, answers, comment, created, living) VALUES (?, ?, ?, ?, ?, ?, ?)",
+              (tid, u["id"], t["owner_id"] if is_tenant else t["tenant_id"], json.dumps(data), comment, time.time(),
+               json.dumps(living) if living and t["listing_id"] else None))
     except sqlite3.IntegrityError:
         raise HTTPException(409, "You have already reviewed this stay")
     return {"ok": True}
@@ -341,7 +430,7 @@ def my_stays(u=Depends(current_user)):
         other_id = t["tenant_id"] if i_am == "owner" else t["owner_id"]
         revs = {r["author_id"]: r for r in rows("SELECT * FROM reviews WHERE tenancy_id = ?", (t["id"],))}
         out.append({
-            "id": t["id"], "home": t["home"], "start_date": t["start_date"], "end_date": t["end_date"], "status": t["status"],
+            "id": t["id"], "listing_id": t["listing_id"], "home": t["home"], "start_date": t["start_date"], "end_date": t["end_date"], "status": t["status"],
             "i_am": i_am,
             "other": {"id": other_id, "name": t["tenant_name" if i_am == "owner" else "owner_name"],
                       "role": "tenant" if i_am == "owner" else "owner"},

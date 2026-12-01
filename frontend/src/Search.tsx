@@ -8,7 +8,9 @@ type Listing = {
   amenities: string[]; lat: number; lng: number; rules: Rules; sample: boolean; owner_verified: boolean
 }
 type Costs = { deposit?: number; deposit_months?: number; move_in?: number; down_payment?: number; emi?: number; income_needed?: number; value_in_5y?: number; rate?: number; years?: number }
-type Result = { listing: Listing; score: number; taste_boost: number; commute_min: number; breakdown: Record<string, number>; strengths: string[]; tradeoffs: string[]; costs: Costs }
+type Living = { count: number; water_hours: number; power_cuts: number; signal: number; quiet: number; monsoon: { none: number; sometimes: number; badly: number } }
+type Result = { listing: Listing; score: number; taste_boost: number; commute_min: number; breakdown: Record<string, number>; strengths: string[]; tradeoffs: string[]; costs: Costs; living: Living | null }
+type Tip = { field: 'budget' | 'commute' | 'amenity' | 'bhk' | 'furnishing'; value: number | string | null; gain: number }
 type Meta = { note: string; cities: string[]; hubs: Record<string, Record<string, [number, number]>>; amenities: string[]; personas: Record<string, Record<string, number>> }
 type Parsed = Partial<{ mode: string; city: string; bhk: number; budget: number; max_commute: number; people: number; persona: string; furnishing: string; amenities: string[]; household: Record<string, boolean> }>
 
@@ -41,6 +43,33 @@ function CostsView({ c, mode, city }: { c: Costs; mode: string; city: string }) 
   )
 }
 
+function LivingView({ l }: { l: Living }) {
+  const m = l.monsoon, rated = m.none + m.sometimes + m.badly
+  const monsoon = !rated ? null : m.badly ? `Waterlogging reported by ${m.badly} of ${rated}` : m.sometimes ? `Sometimes waterlogged (${m.sometimes} of ${rated})` : 'No waterlogging'
+  return (
+    <div className="living">
+      <p className="mono">Living there · from {l.count} past tenant{l.count === 1 ? '' : 's'}</p>
+      <dl className="facts">
+        <dt>Water</dt><dd>about {l.water_hours} hours a day</dd>
+        <dt>Power cuts</dt><dd>about {l.power_cuts} a month</dd>
+        {monsoon && <><dt>Monsoon</dt><dd>{monsoon}</dd></>}
+        <dt>Phone signal</dt><dd>{l.signal} / 5</dd>
+        <dt>Quiet</dt><dd>{l.quiet} / 5</dd>
+      </dl>
+    </div>
+  )
+}
+
+function tipText(t: Tip, mode: string) {
+  switch (t.field) {
+    case 'budget': return `Raise your budget to ${inr(Number(t.value), mode)}`
+    case 'commute': return `Allow ${t.value} minutes to work`
+    case 'amenity': return `Drop “${amenityName(String(t.value))}” from your must-haves`
+    case 'bhk': return 'Look at any home size'
+    default: return 'Accept any furnishing'
+  }
+}
+
 export default function Search({ user }: { user: User | null | undefined }) {
   const [meta, setMeta] = useState<Meta>()
   const [f, setF] = useState({ mode: 'rent', city: 'Noida', hub: '', budget: 30000, commute: 40, people: 2, bhk: '', persona: 'young_professional', furnishing: '' })
@@ -54,6 +83,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
   const [saved, setSaved] = useState<number[]>(loadSaved)
   const [compare, setCompare] = useState<number[]>([])
   const [reported, setReported] = useState<number[]>([])
+  const [tips, setTips] = useState<Tip[]>([])
   const [view, setView] = useState<'list' | 'map'>('list')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -88,18 +118,33 @@ export default function Search({ user }: { user: User | null | undefined }) {
     } catch (err) { setNote((err as Error).message) }
   }
 
-  async function search(e?: FormEvent) {
+  async function search(e?: FormEvent, over?: { f: typeof f; amenities: string[] }) {
     e?.preventDefault()
     if (!meta) return
+    const form = over?.f ?? f, am = over?.amenities ?? amenities
     setLoading(true); setError('')
     const body = {
-      mode: f.mode, city: f.city, work: hubs[hub], people: f.people, max_commute: f.commute,
-      max_budget: f.mode === 'buy' ? f.budget * 1e5 : f.budget, // buy budget is typed in lakh, rent in ₹ a month
-      bhk: f.bhk ? [Number(f.bhk)] : [], furnishing: f.furnishing ? [f.furnishing] : [], amenities, household, weights, saved_ids: saved,
+      mode: form.mode, city: form.city, work: hubs[hub], people: form.people, max_commute: form.commute,
+      max_budget: form.mode === 'buy' ? form.budget * 1e5 : form.budget, // buy budget is typed in lakh, rent in ₹ a month
+      bhk: form.bhk ? [Number(form.bhk)] : [], furnishing: form.furnishing ? [form.furnishing] : [],
+      amenities: am, strict_amenities: am.length > 0, household, weights, saved_ids: saved,
     }
     try {
-      setResults(await api<Result[]>('/recommend', body)); setCompare([]); setSearched(true)
+      const [res, advice] = await Promise.all([api<Result[]>('/recommend', body), api<Tip[]>('/recommend/tips', body).catch(() => [] as Tip[])])
+      setResults(res); setTips(advice); setCompare([]); setSearched(true)
     } catch (err) { setError((err as Error).message) } finally { setLoading(false) }
+  }
+
+  function applyTip(t: Tip) {
+    const nf = { ...f }
+    let na = amenities
+    if (t.field === 'budget') nf.budget = f.mode === 'buy' ? Math.round(Number(t.value) / 1e5) : Number(t.value)
+    else if (t.field === 'commute') nf.commute = Number(t.value)
+    else if (t.field === 'amenity') na = amenities.filter((a) => a !== t.value)
+    else if (t.field === 'bhk') nf.bhk = ''
+    else nf.furnishing = ''
+    setF(nf); setAmenities(na)
+    search(undefined, { f: nf, amenities: na })
   }
 
   const toggle = (list: number[], id: number, max = Infinity) =>
@@ -184,7 +229,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
                 {meta && Object.keys(meta.personas).map((p) => <option key={p} value={p}>{PERSONA_NAMES[p] ?? p}</option>)}
               </select></label>
             <fieldset className="q">
-              <legend>Must-haves</legend>
+              <legend>Must-haves <span className="faint">· homes without these are hidden</span></legend>
               <div className="pills">
                 {meta?.amenities.map((a) => (
                   <label key={a}><input type="checkbox" checked={amenities.includes(a)}
@@ -232,6 +277,20 @@ export default function Search({ user }: { user: User | null | undefined }) {
           </section>
         )}
 
+        {searched && tips.length > 0 && (
+          <section className="tips" aria-label="Ways to see more homes">
+            <p className="mono">To see more homes</p>
+            <ul>
+              {tips.map((t) => (
+                <li key={`${t.field}-${t.value}`}>
+                  <span>{tipText(t, f.mode)} <span className="faint">· {t.gain} more home{t.gain === 1 ? '' : 's'} within your limits</span></span>
+                  <button type="button" className="ghost mono" onClick={() => applyTip(t)}>Try it</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {searched && (
           <div className="results-head">
             <p className="mono count">{results.length
@@ -273,6 +332,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
                     )}
                     {r.tradeoffs.length > 0 && <p className="why bad">Keep in mind: {r.tradeoffs.join(' · ').toLowerCase()}</p>}
                     {rules.length > 0 && <ul className="chips small" aria-label="House rules">{rules.map((c) => <li key={c}>{c}</li>)}</ul>}
+                    {r.living && <LivingView l={r.living} />}
                     <details className="breakdown">
                       <summary className="mono">{f.mode === 'rent' ? 'Move-in money →' : 'EMI and value →'}</summary>
                       <div className="record-box"><CostsView c={r.costs} mode={f.mode} city={r.listing.city} /></div>
