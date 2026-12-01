@@ -9,6 +9,7 @@ from pytest import approx  # noqa: E402
 
 import accounts  # noqa: E402
 from app import app  # noqa: E402
+from app import meta as app_meta  # noqa: E402
 from costs import costs, emi  # noqa: E402
 from listings import locality_profile  # noqa: E402
 from evaluate import ndcg_at_k, precision_at_k  # noqa: E402
@@ -118,6 +119,16 @@ def test_import_real_figures():
     assert a.post(f"/listings/{real['id']}", json=edit).status_code == 200
     now = accounts.row("SELECT * FROM listings WHERE id = ?", (real["id"],))
     assert now["price"] == 23000 and (now["lat"], now["schools"]) == (28.627, 9)
+
+
+def test_workplaces():
+    hubs = app_meta()["hubs"]
+    assert all(len(h) >= 5 for h in hubs.values()) and set(hubs) == {"Delhi", "Noida", "Gurugram", "Ghaziabad", "Faridabad", "Bengaluru", "Hyderabad"}
+    c = TestClient(app)
+    pin = {**SEARCH, "work": [17.4400, 78.3800]}  # any point near the city is fine, e.g. a spot picked on the map
+    assert c.post("/recommend", json=pin).status_code == 200
+    far = c.post("/recommend", json={**SEARCH, "work": [28.6315, 77.2167]})  # Delhi's Connaught Place, but the search is for Hyderabad
+    assert far.status_code == 422 and "too far" in far.json()["detail"]
 
 
 def test_text_search_parser():

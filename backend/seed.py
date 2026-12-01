@@ -27,14 +27,24 @@ CITIES = {
 }
 
 # workplace presets per city, avoids needing a geocoding API
-HUBS = {
-    "Delhi": {"Connaught Place": (28.6315, 77.2167), "Nehru Place": (28.5494, 77.2519)},
-    "Noida": {"Sector 62 IT hub": (28.6270, 77.3650), "Sector 18": (28.5700, 77.3210)},
-    "Gurugram": {"Cyber City": (28.4950, 77.0890), "Golf Course Road": (28.4500, 77.1000)},
-    "Ghaziabad": {"Vaishali Metro": (28.6500, 77.3390), "Noida Sector 62": (28.6270, 77.3650)},
-    "Faridabad": {"NIT": (28.3900, 77.2950), "Sector 16": (28.4100, 77.3150)},
-    "Bengaluru": {"Manyata Tech Park": (13.0450, 77.6200), "Outer Ring Road (Bellandur)": (12.9260, 77.6760)},
-    "Hyderabad": {"HITEC City": (17.4435, 78.3772), "Financial District": (17.4150, 78.3430)},
+HUBS = {  # approximate positions of well-known offices and business districts; people can also pin their own on the map
+    "Delhi": {"Connaught Place": (28.6315, 77.2167), "Nehru Place": (28.5494, 77.2519), "Aerocity": (28.5562, 77.1000),
+              "Saket District Centre": (28.5285, 77.2190), "Okhla Phase 3": (28.5330, 77.2750), "Karol Bagh": (28.6519, 77.1909),
+              "Dwarka Sector 21": (28.5527, 77.0588), "Jasola": (28.5410, 77.2930)},
+    "Noida": {"Sector 62 IT hub": (28.6270, 77.3650), "Sector 18": (28.5700, 77.3210), "Sector 125": (28.5430, 77.3340),
+              "Sector 63": (28.6190, 77.3800), "Sector 16 Film City": (28.5890, 77.3230), "Greater Noida Pari Chowk": (28.4650, 77.5100)},
+    "Gurugram": {"Cyber City": (28.4950, 77.0890), "Golf Course Road": (28.4500, 77.1000), "Udyog Vihar": (28.5020, 77.0850),
+                 "MG Road": (28.4800, 77.0800), "Huda City Centre": (28.4590, 77.0720), "Manesar IMT": (28.3530, 76.9380)},
+    "Ghaziabad": {"Vaishali Metro": (28.6500, 77.3390), "Noida Sector 62": (28.6270, 77.3650), "Anand Vihar": (28.6469, 77.3165),
+                  "Indirapuram Habitat Centre": (28.6440, 77.3720), "Sahibabad Industrial Area": (28.6700, 77.3620)},
+    "Faridabad": {"NIT": (28.3900, 77.2950), "Sector 16": (28.4100, 77.3150), "Badarpur Border": (28.4960, 77.3030),
+                  "Old Faridabad": (28.4020, 77.3130), "Ballabgarh": (28.3400, 77.3200)},
+    "Bengaluru": {"Manyata Tech Park": (13.0450, 77.6200), "Outer Ring Road (Bellandur)": (12.9260, 77.6760),
+                  "Electronic City Phase 1": (12.8450, 77.6600), "Whitefield ITPL": (12.9850, 77.7400), "Koramangala": (12.9350, 77.6250),
+                  "Indiranagar": (12.9780, 77.6400), "MG Road": (12.9750, 77.6070), "Bagmane Tech Park": (12.9830, 77.6620)},
+    "Hyderabad": {"HITEC City": (17.4435, 78.3772), "Financial District": (17.4150, 78.3430), "Gachibowli": (17.4400, 78.3480),
+                  "Madhapur": (17.4480, 78.3910), "Kondapur": (17.4690, 78.3600), "Begumpet": (17.4440, 78.4670),
+                  "Secunderabad": (17.4400, 78.4980), "Uppal": (17.4050, 78.5590)},
 }
 
 AMENITIES = ["gym", "pool", "parking", "lift", "security", "power_backup", "clubhouse", "park", "metro_nearby"]

@@ -11,7 +11,7 @@ import listings
 from accounts import init_db, living_for, optional_user, router as accounts_router, write
 from costs import costs
 from nlp import parse
-from scoring import KEYS, PERSONAS, recommend
+from scoring import KEYS, PERSONAS, haversine_km, recommend
 from tips import tips
 
 init_db()
@@ -59,6 +59,8 @@ def prepare(p: Profile) -> dict:
     """Validate the search and fill in the weights (explicit sliders override the persona preset)."""
     if p.city not in listings.SEED["hubs"]:
         raise HTTPException(422, f"unknown city, choose one of {list(listings.SEED['hubs'])}")
+    if min(haversine_km(*p.work, *h) for h in listings.SEED["hubs"][p.city].values()) > 100:
+        raise HTTPException(422, f"That workplace is too far from {p.city}")
     weights = {**PERSONAS.get(p.persona or "", {}), **p.weights} or PERSONAS["young_professional"]
     bad = [k for k, v in weights.items() if k not in KEYS or not 0 <= v <= 5]
     if bad:

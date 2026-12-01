@@ -98,7 +98,9 @@ export default function Search({ user }: { user: User | null | undefined }) {
 
   const hubs = meta?.hubs[f.city] ?? {}
   const hub = f.hub in hubs ? f.hub : Object.keys(hubs)[0]
-  const set = (k: string, v: string | number) => setF({ ...f, [k]: v })
+  const [pinned, setPinned] = useState<[number, number] | null>(null) // office picked by clicking the map; beats the list
+  const work = pinned ?? hubs[hub]
+  const set = (k: string, v: string | number) => { if (k === 'city' || k === 'hub') setPinned(null); setF({ ...f, [k]: v }) }
 
   async function fill() {
     if (!q.trim()) return
@@ -118,13 +120,15 @@ export default function Search({ user }: { user: User | null | undefined }) {
     } catch (err) { setNote((err as Error).message) }
   }
 
-  async function search(e?: FormEvent, over?: { f: typeof f; amenities: string[] }) {
+  function pickOffice(p: [number, number]) { setPinned(p); search(undefined, { f, amenities, work: p }) }
+
+  async function search(e?: FormEvent, over?: { f: typeof f; amenities: string[]; work?: [number, number] }) {
     e?.preventDefault()
     if (!meta) return
     const form = over?.f ?? f, am = over?.amenities ?? amenities
     setLoading(true); setError('')
     const body = {
-      mode: form.mode, city: form.city, work: hubs[hub], people: form.people, max_commute: form.commute,
+      mode: form.mode, city: form.city, work: over?.work ?? work, people: form.people, max_commute: form.commute,
       max_budget: form.mode === 'buy' ? form.budget * 1e5 : form.budget, // buy budget is typed in lakh, rent in ₹ a month
       bhk: form.bhk ? [Number(form.bhk)] : [], furnishing: form.furnishing ? [form.furnishing] : [],
       amenities: am, strict_amenities: am.length > 0, household, weights, saved_ids: saved,
@@ -191,7 +195,8 @@ export default function Search({ user }: { user: User | null | undefined }) {
             {meta?.cities.map((c) => <option key={c}>{c}</option>)}
           </select></label>
         <label className="field sel"><span className="mono">Office near</span>
-          <select value={hub} onChange={(e) => set('hub', e.target.value)}>
+          <select value={pinned ? '__pin' : hub} onChange={(e) => set('hub', e.target.value)}>
+            {pinned && <option value="__pin">📍 Pinned on map</option>}
             {Object.keys(hubs).map((h) => <option key={h}>{h}</option>)}
           </select></label>
         <label className="field"><span className="mono">Budget ({f.mode === 'buy' ? '₹ lakh' : '₹ a month'})</span>
@@ -306,8 +311,11 @@ export default function Search({ user }: { user: User | null | undefined }) {
           </div>
         )}
 
-        {view === 'map' && results.length > 0 && hubs[hub] && (
-          <Suspense fallback={<p className="faint">Loading map…</p>}><HomeMap work={hubs[hub]} pins={pins} /></Suspense>
+        {view === 'map' && results.length > 0 && work && (
+          <>
+            <p className="faint">Click the map to move your office there; the commute times update.</p>
+            <Suspense fallback={<p className="faint">Loading map…</p>}><HomeMap work={work} pins={pins} onPick={pickOffice} /></Suspense>
+          </>
         )}
 
         {view === 'list' && (
@@ -320,7 +328,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
                   <div>
                     <p className="mono faint">{r.listing.bhk} BHK · {r.listing.area} sq ft · {FURNISHING[r.listing.furnishing]}</p>
                     <h3 className="title">{r.listing.locality}<span>, {r.listing.city}</span></h3>
-                    <p className="price">{inr(r.listing.price, f.mode)} <span>· {r.commute_min} min to {hub}</span></p>
+                    <p className="price">{inr(r.listing.price, f.mode)} <span>· {r.commute_min} min to {pinned ? 'your pin' : hub}</span></p>
                     {(r.listing.owner_verified || r.listing.sample) && (
                       <p className="badges">
                         {r.listing.owner_verified && <span className="badge ok">✓ Verified owner</span>}

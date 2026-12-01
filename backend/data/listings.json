@@ -9,6 +9,30 @@
    "Nehru Place": [
     28.5494,
     77.2519
+   ],
+   "Aerocity": [
+    28.5562,
+    77.1
+   ],
+   "Saket District Centre": [
+    28.5285,
+    77.219
+   ],
+   "Okhla Phase 3": [
+    28.533,
+    77.275
+   ],
+   "Karol Bagh": [
+    28.6519,
+    77.1909
+   ],
+   "Dwarka Sector 21": [
+    28.5527,
+    77.0588
+   ],
+   "Jasola": [
+    28.541,
+    77.293
    ]
   },
   "Noida": {
@@ -19,6 +43,22 @@
    "Sector 18": [
     28.57,
     77.321
+   ],
+   "Sector 125": [
+    28.543,
+    77.334
+   ],
+   "Sector 63": [
+    28.619,
+    77.38
+   ],
+   "Sector 16 Film City": [
+    28.589,
+    77.323
+   ],
+   "Greater Noida Pari Chowk": [
+    28.465,
+    77.51
    ]
   },
   "Gurugram": {
@@ -29,6 +69,22 @@
    "Golf Course Road": [
     28.45,
     77.1
+   ],
+   "Udyog Vihar": [
+    28.502,
+    77.085
+   ],
+   "MG Road": [
+    28.48,
+    77.08
+   ],
+   "Huda City Centre": [
+    28.459,
+    77.072
+   ],
+   "Manesar IMT": [
+    28.353,
+    76.938
    ]
   },
   "Ghaziabad": {
@@ -39,6 +95,18 @@
    "Noida Sector 62": [
     28.627,
     77.365
+   ],
+   "Anand Vihar": [
+    28.6469,
+    77.3165
+   ],
+   "Indirapuram Habitat Centre": [
+    28.644,
+    77.372
+   ],
+   "Sahibabad Industrial Area": [
+    28.67,
+    77.362
    ]
   },
   "Faridabad": {
@@ -49,6 +117,18 @@
    "Sector 16": [
     28.41,
     77.315
+   ],
+   "Badarpur Border": [
+    28.496,
+    77.303
+   ],
+   "Old Faridabad": [
+    28.402,
+    77.313
+   ],
+   "Ballabgarh": [
+    28.34,
+    77.32
    ]
   },
   "Bengaluru": {
@@ -59,6 +139,30 @@
    "Outer Ring Road (Bellandur)": [
     12.926,
     77.676
+   ],
+   "Electronic City Phase 1": [
+    12.845,
+    77.66
+   ],
+   "Whitefield ITPL": [
+    12.985,
+    77.74
+   ],
+   "Koramangala": [
+    12.935,
+    77.625
+   ],
+   "Indiranagar": [
+    12.978,
+    77.64
+   ],
+   "MG Road": [
+    12.975,
+    77.607
+   ],
+   "Bagmane Tech Park": [
+    12.983,
+    77.662
    ]
   },
   "Hyderabad": {
@@ -69,6 +173,30 @@
    "Financial District": [
     17.415,
     78.343
+   ],
+   "Gachibowli": [
+    17.44,
+    78.348
+   ],
+   "Madhapur": [
+    17.448,
+    78.391
+   ],
+   "Kondapur": [
+    17.469,
+    78.36
+   ],
+   "Begumpet": [
+    17.444,
+    78.467
+   ],
+   "Secunderabad": [
+    17.44,
+    78.498
+   ],
+   "Uppal": [
+    17.405,
+    78.559
    ]
   }
  },

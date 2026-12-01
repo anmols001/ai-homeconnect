@@ -5,8 +5,10 @@ import { useEffect, useRef } from 'react'
 export type Pin = { id: number; lat: number; lng: number; score: number; label: string }
 
 /** Matching homes as score pins, the office as a dark dot, with 5/10/15 km rings around it. */
-export default function HomeMap({ work, pins }: { work: [number, number]; pins: Pin[] }) {
+export default function HomeMap({ work, pins, onPick }: { work: [number, number]; pins: Pin[]; onPick: (p: [number, number]) => void }) {
   const el = useRef<HTMLDivElement>(null)
+  const pick = useRef(onPick)
+  pick.current = onPick // always the latest handler, without rebuilding the map when it changes
 
   useEffect(() => {
     if (!el.current) return
@@ -14,10 +16,11 @@ export default function HomeMap({ work, pins }: { work: [number, number]; pins: 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map)
+    map.on('click', (e) => pick.current([e.latlng.lat, e.latlng.lng])) // click anywhere to move your office there
     for (const km of [5, 10, 15]) {
       L.circle(work, { radius: km * 1000, color: '#7a3550', weight: 1, fill: false, dashArray: '4 6', interactive: false }).addTo(map)
     }
-    L.circleMarker(work, { radius: 8, color: '#fff6e3', weight: 2, fillColor: '#241b1f', fillOpacity: 1 }).bindTooltip('Your office').addTo(map)
+    L.circleMarker(work, { radius: 8, color: '#fff6e3', weight: 2, fillColor: '#241b1f', fillOpacity: 1 }).bindTooltip('Your office (click the map to move it)').addTo(map)
     for (const p of pins) {
       const popup = document.createElement('div')
       popup.textContent = p.label // textContent, so listing text can never inject HTML
@@ -28,5 +31,5 @@ export default function HomeMap({ work, pins }: { work: [number, number]; pins: 
     return () => { map.remove() }
   }, [work, pins])
 
-  return <div ref={el} className="map" role="region" aria-label="Map of matching homes" />
+  return <div ref={el} className="map" role="region" aria-label="Map of matching homes. Click to set where you work." />
 }
