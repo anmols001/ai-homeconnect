@@ -1,3 +1,11 @@
+/* Self-hosted, unmodified Fontshare files; fetch-fonts.mjs downloads them (ITF Free Font License) */
+@font-face { font-family: 'Boska'; src: url('/fonts/boska-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Boska'; src: url('/fonts/boska-400-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Switzer'; src: url('/fonts/switzer-300.woff2') format('woff2'); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Switzer'; src: url('/fonts/switzer-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Switzer'; src: url('/fonts/switzer-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Switzer'; src: url('/fonts/switzer-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+
 :root {
   --paper: #f1e9e6; --card: #fbf6f3; --ink: #241b1f; --muted: #66575d; --line: #d9cbcd; --soft: #e6dadb;
   --hero-a: #cdb0bd; --hero-b: #e4d1d8; --cream: #fff6e3;
