@@ -10,6 +10,7 @@ from pytest import approx  # noqa: E402
 import accounts  # noqa: E402
 from app import app  # noqa: E402
 from costs import costs, emi  # noqa: E402
+from listings import locality_profile  # noqa: E402
 from evaluate import ndcg_at_k, precision_at_k  # noqa: E402
 from nlp import parse  # noqa: E402
 from test_accounts import signup  # noqa: E402
@@ -95,6 +96,28 @@ def test_admin_tools():
            "rent,Noida,Atlantis,24000,2,1100,semi,,\n")
     res = a.post("/admin/import", json={"csv": csv}).json()
     assert res["imported"] == 1 and res["errors"][0]["line"] == 3
+
+
+def test_import_real_figures():
+    a, admin = signup("admin2", "tenant")
+    accounts.write("UPDATE users SET is_admin = 1 WHERE id = ?", (admin["id"],))
+    head = "mode,city,locality,price,bhk,area,furnishing,lat,lng,schools,safety\n"
+    csv = (head + "rent,Noida,Sector 62,24000,2,1100,semi,28.6270,77.3649,9,3\n"  # real figures
+           "rent,Noida,Sector 62,25000,2,1100,semi,,,,\n"  # blanks fall back to the locality averages
+           "rent,Noida,Sector 62,25000,2,1100,semi,28.6,,,\n"  # lat without lng
+           "rent,Noida,Sector 62,25000,2,1100,semi,,,11,\n")  # rating out of range
+    res = a.post("/admin/import", json={"csv": csv}).json()
+    assert res["imported"] == 2 and [e["line"] for e in res["errors"]] == [4, 5]
+    real, avg = [l for l in accounts.rows("SELECT * FROM listings WHERE sample = 0 AND price IN (24000, 25000) ORDER BY id")][-2:]
+    assert (real["lat"], real["lng"], real["schools"], real["safety"]) == (28.627, 77.3649, 9, 3)
+    prof = locality_profile("Noida", "Sector 62")  # blanks keep the locality's sample figures
+    assert (avg["lat"], avg["schools"], avg["safety"]) == (prof["lat"], prof["schools"], prof["safety"])
+
+    # an admin edit must not overwrite the real figures with locality averages
+    edit = {"mode": "rent", "city": "Noida", "locality": "Sector 62", "price": 23000, "bhk": 2, "area": 1100, "furnishing": "semi"}
+    assert a.post(f"/listings/{real['id']}", json=edit).status_code == 200
+    now = accounts.row("SELECT * FROM listings WHERE id = ?", (real["id"],))
+    assert now["price"] == 23000 and (now["lat"], now["schools"]) == (28.627, 9)
 
 
 def test_text_search_parser():

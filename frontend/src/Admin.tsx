@@ -8,8 +8,8 @@ type Stats = {
   top_cities: { city: string; n: number }[]; budgets: Record<'rent' | 'buy', Record<string, number>>
   most_saved: { id: number; title: string; city: string; n: number }[]
 }
-const CSV_HINT = `mode,city,locality,price,bhk,area,furnishing,amenities,bachelors_ok,veg_only,pets_ok,gate_closes
-rent,Noida,Sector 62,24000,2,1100,semi,gym|lift,yes,no,no,23:00`
+const CSV_HINT = `mode,city,locality,price,bhk,area,furnishing,amenities,bachelors_ok,veg_only,pets_ok,gate_closes,lat,lng,schools,safety,transit,green,lifestyle
+rent,Noida,Sector 62,24000,2,1100,semi,gym|lift,yes,no,no,23:00,28.6270,77.3649,8,7,9,6,7`
 const REASON: Record<string, string> = { broker: 'broker', fake: 'fake details', already_rented: 'already rented', other: 'other' }
 
 function Bars({ data }: { data: Record<string, number> }) {

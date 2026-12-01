@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
 from accounts import require_admin, row, rows, write
-from listings import ListingIn, insert_listing
+from listings import ListingIn, Measured, insert_listing
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
 
@@ -70,7 +70,7 @@ class CsvImport(BaseModel):
 @router.post("/import")
 def import_csv(body: CsvImport):
     """Columns: mode, city, locality, price, bhk, area, furnishing, possession, amenities (gym|pool), bachelors_ok, veg_only,
-    pets_ok, gate_closes. Good rows are added; bad rows are listed with the reason so they can be fixed and re-imported."""
+    pets_ok, gate_closes, and optional real figures: lat, lng, schools, safety, transit, green, lifestyle (0-10). Good rows are added; bad rows are listed with the reason so they can be fixed and re-imported."""
     yes = lambda v, default: default if (v or "").strip() == "" else v.strip().lower() in ("1", "yes", "true", "y")  # noqa: E731
     imported, errors = 0, []
     for n, r in enumerate(csv.DictReader(io.StringIO(body.csv.strip())), start=2):  # line 1 is the header
@@ -82,7 +82,8 @@ def import_csv(body: CsvImport):
                 amenities=[a.strip() for a in (r.get("amenities") or "").split("|") if a.strip()],
                 rules={"bachelors_ok": yes(r.get("bachelors_ok"), True), "veg_only": yes(r.get("veg_only"), False),
                        "pets_ok": yes(r.get("pets_ok"), True), "gate_closes": (r.get("gate_closes") or "").strip() or None})
-            insert_listing(item, owner_id=None)
+            measured = Measured(**{k: r[k].strip() for k in Measured.model_fields if (r.get(k) or "").strip()})
+            insert_listing(item, owner_id=None, measured=measured)
             imported += 1
         except ValidationError as e:
             errors.append({"line": n, "error": "; ".join(f"{x['loc'][-1] if x['loc'] else 'row'}: {x['msg']}" for x in e.errors())})

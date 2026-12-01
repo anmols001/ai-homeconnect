@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from accounts import _con, current_user, row, rows, write
 
@@ -87,7 +87,24 @@ def locality_profile(city: str, locality: str):
     return {"lat": round(s["lat"], 5), "lng": round(s["lng"], 5), "growth": round(s["growth"], 1), **{k: round(s[k]) for k in RATED}}
 
 
-def listing_values(body: ListingIn):
+class Measured(BaseModel):
+    """Real figures an admin can supply per home; anything left out falls back to the locality's sample averages."""
+    lat: Optional[float] = Field(None, ge=6, le=38)
+    lng: Optional[float] = Field(None, ge=68, le=98)
+    schools: Optional[int] = Field(None, ge=0, le=10)
+    safety: Optional[int] = Field(None, ge=0, le=10)
+    transit: Optional[int] = Field(None, ge=0, le=10)
+    green: Optional[int] = Field(None, ge=0, le=10)
+    lifestyle: Optional[int] = Field(None, ge=0, le=10)
+
+    @model_validator(mode="after")
+    def both_coordinates(self):
+        if (self.lat is None) != (self.lng is None):
+            raise ValueError("give both lat and lng, or neither")
+        return self
+
+
+def listing_values(body: ListingIn, measured: Optional[Measured] = None):
     bad = set(body.amenities) - set(AMENITIES)
     if bad:
         raise HTTPException(422, f"Unknown amenities: {sorted(bad)}")
@@ -95,11 +112,11 @@ def listing_values(body: ListingIn):
             "price": body.price, "bhk": body.bhk, "area": body.area, "furnishing": body.furnishing,
             "possession": "ready" if body.mode == "rent" else body.possession,
             "amenities": json.dumps(sorted(set(body.amenities))), "rules": body.rules.model_dump_json(),
-            **locality_profile(body.city, body.locality)}
+            **locality_profile(body.city, body.locality), **(measured.model_dump(exclude_none=True) if measured else {})}
 
 
-def insert_listing(body: ListingIn, owner_id: Optional[int]):
-    v = listing_values(body)
+def insert_listing(body: ListingIn, owner_id: Optional[int], measured: Optional[Measured] = None):
+    v = listing_values(body, measured)
     return write(f"INSERT INTO listings ({', '.join(v)}, owner_id, created) VALUES ({', '.join('?' * len(v))}, ?, ?)",
                  (*v.values(), owner_id, time.time()))
 
@@ -147,6 +164,10 @@ def add_listing(body: ListingIn, u=Depends(current_user)):
 def edit_listing(lid: int, body: ListingIn, u=Depends(current_user)):
     own_listing(lid, u)
     v = listing_values(body)
+    old = row("SELECT city, locality FROM listings WHERE id = ?", (lid,))
+    if (old["city"], old["locality"]) == (body.city, body.locality):  # keep real figures an admin imported
+        for k in ("lat", "lng", "growth", *RATED):
+            v.pop(k)
     write(f"UPDATE listings SET {', '.join(f'{k} = ?' for k in v)} WHERE id = ?", (*v.values(), lid))
     return {"ok": True}
 

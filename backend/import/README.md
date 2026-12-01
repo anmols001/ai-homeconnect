@@ -16,9 +16,11 @@ The file is a header only, on purpose: nothing in it can be imported by accident
 | `amenities` | Names from the list below joined with `\|`. Blank for none | `lift\|parking\|power_backup` |
 | `bachelors_ok`, `veg_only`, `pets_ok` | `yes` or `no`. Blank means the default (bachelors yes, veg only no, pets yes) | `no` |
 | `gate_closes` | 24-hour time `HH:MM`, or blank if no curfew | `23:00` |
+| `lat`, `lng` | **Optional.** The home's real position (Google Maps: right-click the spot, click the numbers to copy). Give both or neither | `28.6270`, `77.3649` |
+| `schools`, `safety`, `transit`, `green`, `lifestyle` | **Optional.** Your own whole-number rating of the locality, 0 to 10. Each can be left blank on its own | `8` |
 
-Example row (format only, not a real home):
-`rent,Noida,Sector 137,24000,2,1050,semi,ready,lift|parking|power_backup,yes,no,yes,23:00`
+Example row (format only, not a real home), leaving the optional columns blank:
+`rent,Noida,Sector 137,24000,2,1050,semi,ready,lift|parking|power_backup,yes,no,yes,23:00,,,,,,,`
 
 Bad rows are not imported. The page lists each one with its line number and reason, so fix those and upload again.
 Rows that were already imported would be added a second time, so remove them from the file before re-uploading.
@@ -37,8 +39,14 @@ Rows that were already imported would be added a second time, so remove them fro
 
 `gym`, `pool`, `parking`, `lift`, `security`, `power_backup`, `clubhouse`, `park`, `metro_nearby`
 
+## Real figures, and what happens when you leave them blank
+
+A blank optional cell falls back to the **made-up sample average** for that locality. Only fill a cell when the number is
+your own observation or comes from a source you can name in the report. Rate every locality the same way for all homes,
+and write the method down (for example: schools = how many good schools within 2 km, scaled to 0-10), so you can explain it in the viva.
+
 ## Known limits
 
-- An imported home gets its map position and its school, safety, transit, green and lifestyle ratings from the **made-up
-  sample ratings** for its locality. Real locality ratings (handoff step 6) cannot be set through this import yet.
-- A locality that is not in the list is rejected. To add one, the seed data has to change first.
+- A locality that is not in the list is rejected, because each home still takes its price growth figure from its locality.
+  To add one, the seed data has to change first.
+- Editing a home later on the site keeps its real position and ratings as long as its city and locality stay the same.
