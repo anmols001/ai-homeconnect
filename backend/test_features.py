@@ -156,3 +156,16 @@ def test_ranking_metrics():
     assert ndcg_at_k([1, 3, 2], rel) == approx(1.0)
     assert ndcg_at_k([2, 3, 1], rel) < 1
     assert ndcg_at_k([1], {}) == 0.0
+
+
+def test_price_check():
+    from costs import price_check, rates_by_locality
+    home = lambda i, price, area=1000, sample=True: {"id": i, "city": "Noida", "locality": "X", "mode": "rent", "price": price, "area": area, "sample": sample}  # noqa: E731
+    homes = [home(i, 20000) for i in range(1, 6)] + [home(6, 26000), home(7, 15000, 1500)]
+    rates = rates_by_locality(homes)
+    dear = price_check(homes[5], rates)  # 26,000 against a typical 20,000 for 1,000 sq ft
+    assert dear == {"typical": 20000, "diff_pct": 30, "n": 6, "n_sample": 6}
+    assert price_check(homes[6], rates)["typical"] == 30000  # per sq ft, so a bigger flat is judged on its own size
+    assert price_check(homes[0], rates)["n"] == 6  # the home itself is not part of its own comparison
+    assert price_check(home(9, 1, sample=False), rates_by_locality(homes[:2])) is None  # too few homes to call anything typical
+    assert price_check(home(9, 1), rates_by_locality([home(1, 1, sample=False)] * 3 + [home(2, 1)]))["n_sample"] == 1  # real and sample homes are counted apart

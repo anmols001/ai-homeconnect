@@ -9,7 +9,7 @@ import admin
 import flatmates
 import listings
 from accounts import init_db, living_for, optional_user, router as accounts_router, write
-from costs import costs
+from costs import costs, price_check, rates_by_locality
 from nlp import parse
 from scoring import KEYS, PERSONAS, haversine_km, recommend
 from tips import tips
@@ -77,9 +77,11 @@ def recommend_route(p: Profile, u=Depends(optional_user)):
     write("INSERT INTO search_events (user_id, city, mode, budget, created) VALUES (?, ?, ?, ?, ?)",
           (u and u["id"], p.city, p.mode, p.max_budget, time.time()))
     results = recommend(all_listings, profile, saved, p.limit)
+    rates = rates_by_locality(all_listings)
     notes = living_for([r["listing"]["id"] for r in results])
     for r in results:
         r["costs"] = costs(r["listing"])
+        r["price_check"] = price_check(r["listing"], rates)
         r["living"] = notes.get(r["listing"]["id"])
     return results
 

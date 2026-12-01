@@ -8,8 +8,9 @@ type Listing = {
   amenities: string[]; lat: number; lng: number; rules: Rules; sample: boolean; owner_verified: boolean
 }
 type Costs = { deposit?: number; deposit_months?: number; move_in?: number; down_payment?: number; emi?: number; income_needed?: number; value_in_5y?: number; rate?: number; years?: number }
+type PriceCheck = { typical: number; diff_pct: number; n: number; n_sample: number }
 type Living = { count: number; water_hours: number; power_cuts: number; signal: number; quiet: number; monsoon: { none: number; sometimes: number; badly: number } }
-type Result = { listing: Listing; score: number; taste_boost: number; commute_min: number; breakdown: Record<string, number>; strengths: string[]; tradeoffs: string[]; costs: Costs; living: Living | null }
+type Result = { listing: Listing; score: number; taste_boost: number; commute_min: number; breakdown: Record<string, number>; strengths: string[]; tradeoffs: string[]; costs: Costs; price_check: PriceCheck | null; living: Living | null }
 type Tip = { field: 'budget' | 'commute' | 'amenity' | 'bhk' | 'furnishing'; value: number | string | null; gain: number }
 type Meta = { note: string; cities: string[]; hubs: Record<string, Record<string, [number, number]>>; amenities: string[]; personas: Record<string, Record<string, number>> }
 type Parsed = Partial<{ mode: string; city: string; bhk: number; budget: number; max_commute: number; people: number; persona: string; furnishing: string; amenities: string[]; household: Record<string, boolean> }>
@@ -25,6 +26,14 @@ const css = (vars: Record<string, number>) => vars as CSSProperties
 
 function loadSaved(): number[] {
   try { return JSON.parse(localStorage.getItem('saved') || '[]') } catch { return [] }
+}
+
+/** Price against the other homes in the same locality, per sq ft. Within 10% counts as about typical. */
+function PriceCheckView({ c, locality }: { c: PriceCheck; locality: string }) {
+  const off = Math.abs(c.diff_pct) > 10
+  const text = off ? `${Math.abs(c.diff_pct)}% ${c.diff_pct > 0 ? 'above' : 'below'} the typical ${rupees(c.typical)} for this size in ${locality}`
+    : `About the typical ${rupees(c.typical)} for this size in ${locality}`
+  return <p className={off && c.diff_pct > 0 ? 'why bad' : 'why'}>{text} <span className="faint">· from {c.n} {c.n_sample === c.n ? 'sample homes' : c.n_sample ? 'homes, some sample' : 'homes'}</span></p>
 }
 
 function CostsView({ c, mode, city }: { c: Costs; mode: string; city: string }) {
@@ -329,6 +338,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
                     <p className="mono faint">{r.listing.bhk} BHK · {r.listing.area} sq ft · {FURNISHING[r.listing.furnishing]}</p>
                     <h3 className="title">{r.listing.locality}<span>, {r.listing.city}</span></h3>
                     <p className="price">{inr(r.listing.price, f.mode)} <span>· {r.commute_min} min to {pinned ? 'your pin' : hub}</span></p>
+                    {r.price_check && <PriceCheckView c={r.price_check} locality={r.listing.locality} />}
                     {(r.listing.owner_verified || r.listing.sample) && (
                       <p className="badges">
                         {r.listing.owner_verified && <span className="badge ok">✓ Verified owner</span>}
