@@ -1,5 +1,25 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, type User } from './api'
+import OwnerHomes from './OwnerHomes'
+
+function Verification({ user }: { user: User }) {
+  const [sent, setSent] = useState(!!user.verify_note)
+  const [error, setError] = useState('')
+  if (user.verified) return <div className="field sub"><span className="mono">Verification</span><p className="verified">✓ Verified owner</p></div>
+  if (sent) return <div className="field sub"><span className="mono">Verification</span><p className="faint small-text">Proof sent. An admin will check it and add your ✓ badge.</p></div>
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    try { await api('/owner/verification', Object.fromEntries(new FormData(e.currentTarget))); setSent(true) } catch (err) { setError((err as Error).message) }
+  }
+  return (
+    <form onSubmit={submit}>
+      <label className="field"><span className="mono">Get verified · tenants trust a ✓</span>
+        <input name="proof" required minLength={10} maxLength={300} placeholder="Electricity bill consumer no. or property tax ID" /></label>
+      {error && <p role="alert" className="field form-error">{error}</p>}
+      <button className="panel-go"><span>Send for checking</span><span aria-hidden="true">→</span></button>
+    </form>
+  )
+}
 
 type Role = 'tenant' | 'owner'
 type Answers = Record<string, number | boolean | string>
@@ -198,10 +218,12 @@ export default function Account({ user, onLogout }: { user: User; onLogout: () =
           <span className="mono">Your record</span>
           {rec ? <RecordView rec={rec} role={user.role} /> : <p className="faint small-text">Loading…</p>}
         </div>
+        {user.role === 'owner' && <Verification user={user} />}
         {user.role === 'owner' && <AddStay onAdd={(b) => act('/tenancies', b)} />}
       </aside>
 
       <div className="results-col">
+        {user.role === 'owner' && <OwnerHomes />}
         {error && <p role="alert" className="error">{error}</p>}
         <p className="mono">Your stays</p>
         <h2 className="section-title">{user.role === 'owner' ? 'Homes you rent out' : 'Homes you have rented'}</h2>

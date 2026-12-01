@@ -265,3 +265,42 @@ label.q { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
   .account { grid-template-columns: 1fr; gap: 32px; }
   .account .panel { position: static; }
 }
+
+/* listings, house rules, costs, map, admin */
+.describe-row { display: flex; gap: 8px; align-items: center; }
+.describe-row input { border-bottom: 1px dashed var(--panel-line) !important; }
+.describe-row button { flex: none; background: var(--panel-ink); color: var(--panel); border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer; font-size: 11px; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.badge { font: 500 11px var(--mono); letter-spacing: .07em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: var(--muted); }
+.badge.ok { color: var(--good); border-color: currentColor; }
+.chips.small { margin: 12px 0 0; gap: 6px; }
+.chips.small li { padding: 4px 10px; font-size: 10.5px; }
+.facts dd .faint { font-weight: 400; }
+.results-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.view-toggle { display: flex; gap: 6px; }
+.report summary { cursor: pointer; list-style: none; text-align: center; color: var(--muted); font-size: 10.5px; padding: 4px 0; }
+.report summary::-webkit-details-marker { display: none; }
+.report > div { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding-top: 4px; }
+.report .link { margin: 0; font-size: 13px; font-weight: 500; }
+.map { height: 540px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); margin-top: 14px; animation: rise .6s var(--ease) both; }
+.leaflet-container { font: inherit; background: var(--soft); }
+.pin { background: none; border: 0; }
+.pin span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+  font: 600 13px var(--sans); border: 2px solid var(--paper); box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .55); }
+.owner-homes { margin-bottom: 48px; }
+.card-form { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 8px 0 20px; animation: rise .5s var(--ease) both; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px 18px; margin: 14px 0 20px; }
+.form-grid label, .inline-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--muted); }
+.inline-field { margin-top: 14px; max-width: 280px; }
+.form-grid input, .form-grid select, .inline-field input, .csv { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.verified { color: #8fcb9c; margin: 4px 0 0; font-weight: 600; }
+.admin { padding-bottom: 120px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin: 8px 0 32px; }
+.stats div { background: var(--paper); padding: 16px; }
+.stats dd { margin: 6px 0 0; font: 400 34px/1 var(--serif); }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; margin-bottom: 40px; }
+.bar-row.wide { grid-template-columns: 110px 1fr 32px; }
+.plain { padding-left: 18px; margin: 10px 0 0; }
+.admin-block { border-top: 1px solid var(--line); padding: 24px 0; }
+.csv { width: 100%; font: 13px/1.5 ui-monospace, monospace; margin: 10px 0 0; }
+.field .pills { clear: both; }
