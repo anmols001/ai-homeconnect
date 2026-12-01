@@ -1,0 +1,318 @@
+"""Login and two-way blind reviews of a stay. Uses SQLite from the standard library: nothing to install or run.
+
+Flow: owner adds a stay (tenant's email + home) -> tenant confirms -> either side marks moved out ->
+both review each other. A review stays hidden until both are in, or 14 days after move-out.
+"""
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import sqlite3
+import time
+from contextlib import closing
+from datetime import date
+from pathlib import Path
+from typing import Dict, List, Literal, Optional
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+DB = os.environ.get("HC_DB", str(Path(__file__).parent / "data" / "app.db"))
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE") == "1"  # set to 1 when the site is served over https
+SESSION_DAYS = 14
+REVEAL_DAYS = 14
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL CHECK (role IN ('tenant', 'owner')), pw TEXT NOT NULL, created REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS tenancies (
+  id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), tenant_id INTEGER NOT NULL REFERENCES users(id),
+  home TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT, ended_at REAL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'ended')));
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY, tenancy_id INTEGER NOT NULL REFERENCES tenancies(id),
+  author_id INTEGER NOT NULL REFERENCES users(id), subject_id INTEGER NOT NULL REFERENCES users(id),
+  answers TEXT NOT NULL, comment TEXT NOT NULL DEFAULT '', created REAL NOT NULL,
+  UNIQUE (tenancy_id, author_id));
+"""
+
+
+# ---------- database helpers ----------
+def _con():
+    con = sqlite3.connect(DB)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    return con
+
+
+def rows(sql, args=()):
+    with closing(_con()) as con:
+        return [dict(r) for r in con.execute(sql, args)]
+
+
+def row(sql, args=()):
+    r = rows(sql, args)
+    return r[0] if r else None
+
+
+def write(sql, args=()):
+    with closing(_con()) as con, con:
+        return con.execute(sql, args).lastrowid
+
+
+def init_db():
+    Path(DB).parent.mkdir(parents=True, exist_ok=True)
+    with closing(_con()) as con:
+        con.executescript(SCHEMA)
+
+
+# ---------- passwords and sessions ----------
+def hash_pw(pw: str, salt: Optional[bytes] = None) -> str:
+    salt = salt or secrets.token_bytes(16)
+    return salt.hex() + "$" + hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, 310_000).hex()
+
+
+def check_pw(pw: str, stored: str) -> bool:
+    return hmac.compare_digest(hash_pw(pw, bytes.fromhex(stored.split("$")[0])), stored)
+
+
+def sha(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()  # only the hash is stored, so a leaked DB holds no live sessions
+
+
+def start_session(resp: Response, user_id: int):
+    token = secrets.token_urlsafe(32)
+    write("INSERT INTO sessions VALUES (?, ?, ?)", (sha(token), user_id, time.time() + SESSION_DAYS * 86400))
+    resp.set_cookie("session", token, httponly=True, samesite="lax", secure=COOKIE_SECURE, max_age=SESSION_DAYS * 86400)
+
+
+def current_user(session: Optional[str] = Cookie(None)):
+    u = session and row("""SELECT u.id, u.name, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+                           WHERE s.token_hash = ? AND s.expires > ?""", (sha(session), time.time()))
+    if not u:
+        raise HTTPException(401, "Please log in")
+    return u
+
+
+# shortcut: in-memory and per-process, resets on restart; move to the DB or Redis if run with several workers
+FAILED_LOGINS: Dict[str, List[float]] = {}
+
+
+def too_many_attempts(email: str) -> bool:
+    recent = [t for t in FAILED_LOGINS.get(email, []) if t > time.time() - 900]
+    FAILED_LOGINS[email] = recent
+    return len(recent) >= 5
+
+
+# ---------- request bodies ----------
+EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class Register(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    email: str = Field(pattern=EMAIL, max_length=120)
+    password: str = Field(min_length=8, max_length=128)
+    role: Literal["tenant", "owner"]
+
+
+class Login(BaseModel):
+    email: str
+    password: str
+
+
+class NewStay(BaseModel):
+    tenant_email: str = Field(pattern=EMAIL, max_length=120)
+    home: str = Field(min_length=5, max_length=200)
+    start_date: date
+
+
+class EndStay(BaseModel):
+    end_date: date
+
+
+class TenantReview(BaseModel):  # written by the tenant, about the owner
+    model_config = ConfigDict(extra="forbid")
+    repairs: int = Field(ge=1, le=5)
+    as_listed: int = Field(ge=1, le=5)
+    deposit: Literal["full", "partly", "no"]
+    surprise_charges: bool
+    comment: str = Field("", max_length=500)
+
+
+class OwnerReview(BaseModel):  # written by the owner, about the tenant
+    model_config = ConfigDict(extra="forbid")
+    rent_on_time: int = Field(ge=1, le=5)
+    care: int = Field(ge=1, le=5)
+    neighbours: int = Field(ge=1, le=5)
+    proper_notice: bool
+    comment: str = Field("", max_length=500)
+
+
+# ---------- review visibility and records ----------
+def is_revealed(n_reviews: int, ended_at: Optional[float]) -> bool:
+    return n_reviews >= 2 or (ended_at is not None and time.time() >= ended_at + REVEAL_DAYS * 86400)
+
+
+def public(review):
+    return review and {"answers": json.loads(review["answers"]), "comment": review["comment"], "created": review["created"]}
+
+
+def record(user_id: int):
+    """Averages of revealed reviews about a user. Ratings average 1-5; yes/no and 'full deposit' become a share 0-1."""
+    rs = rows("""SELECT r.answers, r.comment, t.ended_at,
+                        (SELECT COUNT(*) FROM reviews x WHERE x.tenancy_id = r.tenancy_id) AS n
+                 FROM reviews r JOIN tenancies t ON t.id = r.tenancy_id
+                 WHERE r.subject_id = ? ORDER BY r.created DESC""", (user_id,))
+    shown = [r for r in rs if is_revealed(r["n"], r["ended_at"])]
+    answers = [json.loads(r["answers"]) for r in shown]
+    scores = {k: round(sum((v == "full") if isinstance(v, str) else v for v in (a[k] for a in answers)) / len(answers), 2)
+              for k in (answers[0] if answers else {})}
+    return {"count": len(shown), "scores": scores, "comments": [r["comment"] for r in shown if r["comment"]][:5]}
+
+
+def party_stay(tid: int, u):
+    t = row("SELECT * FROM tenancies WHERE id = ?", (tid,))
+    if not t or u["id"] not in (t["owner_id"], t["tenant_id"]):
+        raise HTTPException(404, "Stay not found")
+    return t
+
+
+# ---------- routes ----------
+router = APIRouter()
+
+
+@router.post("/auth/register")
+def register(body: Register, response: Response):
+    email = body.email.strip().lower()
+    if row("SELECT 1 FROM users WHERE email = ?", (email,)):
+        raise HTTPException(409, "An account with this email already exists")
+    uid = write("INSERT INTO users (name, email, role, pw, created) VALUES (?, ?, ?, ?, ?)",
+                (body.name.strip(), email, body.role, hash_pw(body.password), time.time()))
+    start_session(response, uid)
+    return {"id": uid, "name": body.name.strip(), "email": email, "role": body.role}
+
+
+@router.post("/auth/login")
+def login(body: Login, response: Response):
+    email = body.email.strip().lower()
+    if too_many_attempts(email):
+        raise HTTPException(429, "Too many wrong attempts. Try again in 15 minutes.")
+    u = row("SELECT * FROM users WHERE email = ?", (email,))
+    if not u or not check_pw(body.password, u["pw"]):
+        FAILED_LOGINS.setdefault(email, []).append(time.time())
+        raise HTTPException(401, "Wrong email or password")
+    start_session(response, u["id"])
+    return {k: u[k] for k in ("id", "name", "email", "role")}
+
+
+@router.post("/auth/logout")
+def logout(response: Response, session: Optional[str] = Cookie(None)):
+    if session:
+        write("DELETE FROM sessions WHERE token_hash = ?", (sha(session),))
+    response.delete_cookie("session")
+    return {"ok": True}
+
+
+@router.get("/auth/me")
+def me(u=Depends(current_user)):
+    return u
+
+
+@router.get("/users/{uid}/record")
+def user_record(uid: int, u=Depends(current_user)):
+    if not row("SELECT 1 FROM users WHERE id = ?", (uid,)):
+        raise HTTPException(404, "User not found")
+    return record(uid)
+
+
+@router.post("/tenancies")
+def add_stay(body: NewStay, u=Depends(current_user)):
+    if u["role"] != "owner":
+        raise HTTPException(403, "Only owners can add a stay")
+    tenant = row("SELECT id, role FROM users WHERE email = ?", (body.tenant_email.strip().lower(),))
+    if not tenant or tenant["role"] != "tenant":
+        raise HTTPException(404, "No tenant account with that email. Ask them to sign up first.")
+    if body.start_date > date.today():
+        raise HTTPException(422, "Move-in date cannot be in the future")
+    tid = write("INSERT INTO tenancies (owner_id, tenant_id, home, start_date) VALUES (?, ?, ?, ?)",
+                (u["id"], tenant["id"], body.home.strip(), body.start_date.isoformat()))
+    return {"id": tid}
+
+
+@router.post("/tenancies/{tid}/confirm")
+def confirm_stay(tid: int, u=Depends(current_user)):
+    t = party_stay(tid, u)
+    if u["id"] != t["tenant_id"]:
+        raise HTTPException(403, "Only the tenant can confirm a stay")
+    if t["status"] != "pending":
+        raise HTTPException(409, "This stay is already confirmed")
+    write("UPDATE tenancies SET status = 'active' WHERE id = ?", (tid,))
+    return {"ok": True}
+
+
+@router.post("/tenancies/{tid}/decline")
+def decline_stay(tid: int, u=Depends(current_user)):
+    t = party_stay(tid, u)
+    if u["id"] != t["tenant_id"] or t["status"] != "pending":
+        raise HTTPException(409, "Only a tenant can decline a stay they have not confirmed")
+    write("DELETE FROM tenancies WHERE id = ?", (tid,))
+    return {"ok": True}
+
+
+@router.post("/tenancies/{tid}/end")
+def end_stay(tid: int, body: EndStay, u=Depends(current_user)):
+    t = party_stay(tid, u)
+    if t["status"] != "active":
+        raise HTTPException(409, "Only a confirmed, ongoing stay can be marked as moved out")
+    if not date.fromisoformat(t["start_date"]) <= body.end_date <= date.today():
+        raise HTTPException(422, "Move-out date must be between the move-in date and today")
+    write("UPDATE tenancies SET status = 'ended', end_date = ?, ended_at = ? WHERE id = ?",
+          (body.end_date.isoformat(), time.time(), tid))
+    return {"ok": True}
+
+
+@router.post("/tenancies/{tid}/review")
+def review_stay(tid: int, body: dict, u=Depends(current_user)):
+    t = party_stay(tid, u)
+    if t["status"] != "ended":
+        raise HTTPException(409, "You can review once the stay has ended")
+    is_tenant = u["id"] == t["tenant_id"]
+    try:
+        data = (TenantReview if is_tenant else OwnerReview).model_validate(body).model_dump()
+    except ValidationError as e:
+        raise HTTPException(422, "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()))
+    comment = data.pop("comment").strip()
+    try:
+        write("INSERT INTO reviews (tenancy_id, author_id, subject_id, answers, comment, created) VALUES (?, ?, ?, ?, ?, ?)",
+              (tid, u["id"], t["owner_id"] if is_tenant else t["tenant_id"], json.dumps(data), comment, time.time()))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "You have already reviewed this stay")
+    return {"ok": True}
+
+
+@router.get("/tenancies")
+def my_stays(u=Depends(current_user)):
+    stays = rows("""SELECT t.*, o.name AS owner_name, te.name AS tenant_name FROM tenancies t
+                    JOIN users o ON o.id = t.owner_id JOIN users te ON te.id = t.tenant_id
+                    WHERE ? IN (t.owner_id, t.tenant_id) ORDER BY t.id DESC""", (u["id"],))
+    out = []
+    for t in stays:  # shortcut: a few queries per stay, fine for a handful; batch them if a user has hundreds
+        i_am = "owner" if t["owner_id"] == u["id"] else "tenant"
+        other_id = t["tenant_id"] if i_am == "owner" else t["owner_id"]
+        revs = {r["author_id"]: r for r in rows("SELECT * FROM reviews WHERE tenancy_id = ?", (t["id"],))}
+        out.append({
+            "id": t["id"], "home": t["home"], "start_date": t["start_date"], "end_date": t["end_date"], "status": t["status"],
+            "i_am": i_am,
+            "other": {"id": other_id, "name": t["tenant_name" if i_am == "owner" else "owner_name"],
+                      "role": "tenant" if i_am == "owner" else "owner"},
+            "other_record": record(other_id),
+            "my_review": public(revs.get(u["id"])),
+            "their_review": public(revs.get(other_id)) if is_revealed(len(revs), t["ended_at"]) else None,
+            "their_review_in": other_id in revs,
+            "reveal_on": date.fromtimestamp(t["ended_at"] + REVEAL_DAYS * 86400).isoformat() if t["ended_at"] else None,
+        })
+    return out
