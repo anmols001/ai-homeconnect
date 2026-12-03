@@ -1,4 +1,4 @@
-"""Stand-in for 'forgot password' until an email service is set up.
+"""Manual fallback for 'forgot password' (the app now emails a reset link when SMTP is set up).
 Usage: python reset_password.py someone@example.com
 Prints a new one-time password to hand to the person, and logs them out everywhere."""
 import secrets
@@ -16,4 +16,4 @@ if not u:
 new = secrets.token_urlsafe(9)
 write("UPDATE users SET pw = ? WHERE id = ?", (hash_pw(new), u["id"]))
 write("DELETE FROM sessions WHERE user_id = ?", (u["id"],))
-print(f"New password for {email}: {new}\nAsk them to keep it safe. They can't change it in the app yet.")
+print(f"New password for {email}: {new}\nAsk them to keep it safe. They can change it in Account settings after logging in.")

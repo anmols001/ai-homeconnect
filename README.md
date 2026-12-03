@@ -86,6 +86,18 @@ docker run -p 8000:8000 -v homeconnect-data:/data homeconnect
 
 The database must sit on a **persistent volume** (`/data`). Hosts that wipe the disk on every restart, such as Render's free tier, will lose all accounts. Hosts with volumes include Railway and Fly.io, or Render with a paid disk. The container sets `COOKIE_SECURE=1`, so the site must be served over https, which these hosts do automatically.
 
+### Email for "forgot password"
+
+Without these settings, the reset link is printed in the server log instead of emailed, which is enough for development and demos.
+To send real email, set these on the host (any SMTP service works, for example a Gmail app password, Brevo or Amazon SES):
+
+| Variable | Meaning |
+|---|---|
+| `SMTP_HOST`, `SMTP_PORT` | Mail server and port (default port 587, with STARTTLS) |
+| `SMTP_USER`, `SMTP_PASSWORD` | Login for that server |
+| `SMTP_FROM` | The "From" address (defaults to `SMTP_USER`) |
+| `SITE_URL` | Your public address, such as `https://homeconnect.example.com`, so the link in the email points at the live site |
+
 ## Project layout
 
 ```
@@ -101,6 +113,6 @@ frontend/  src/: Landing, Search, HomeMap, Flatmates, Auth, Account, OwnerHomes,
 - Commute is straight-line distance × 1.35, not real routes.
 - Flatmate matching has no messaging: after both people say yes, they contact each other by email.
 - Notes about a home only exist for homes whose owner links stays to a listing, and sample homes have none.
-- No "forgot password" yet: it needs an email service. Until then, `python reset_password.py EMAIL` in `backend` gives the person a new one-time password.
+- "Forgot password" emails a one-time link (30 minutes, one use). It needs the `SMTP_*` settings above to send real email, and the limit of 3 reset emails per account per hour is kept per account, not per visitor. `python reset_password.py EMAIL` still works as a manual fallback.
 - Text search is rule-based. The next step is an LLM with a strict JSON schema, keeping the rules as a fallback.
 - Learned ranking (LightGBM LambdaRank) and collaborative filtering need real click and save data first.

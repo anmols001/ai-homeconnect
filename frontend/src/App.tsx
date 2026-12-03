@@ -6,6 +6,7 @@ import Auth from './Auth'
 import Checklist from './Checklist'
 import Flatmates from './Flatmates'
 import Landing from './Landing'
+import Reset from './Reset'
 import Search from './Search'
 
 const Admin = lazy(() => import('./Admin')) // only admins ever load this code
@@ -30,13 +31,14 @@ export default function App() {
   const at = (p: string) => route.startsWith(p)
   const needsLogin = (page: JSX.Element) => (user === undefined ? null : user ? page : <Auth onDone={setUser} />)
   const view = at('#/search') ? <Search user={user} />
+    : at('#/reset') ? <Reset />
     : at('#/checklist') ? <Checklist />
     : at('#/login') ? <Auth onDone={setUser} />
       : at('#/account') ? needsLogin(<Account user={user!} onLogout={() => setUser(null)} onUser={setUser} />)
         : at('#/flatmates') ? needsLogin(<Flatmates user={user!} />)
         : at('#/admin') ? needsLogin(user?.is_admin ? <Suspense fallback={null}><Admin /></Suspense> : <main className="wrap"><p className="lede">This page is for admins only.</p></main>)
           : <Landing />
-  const landing = !['#/search', '#/login', '#/account', '#/admin', '#/flatmates', '#/checklist'].some(at)
+  const landing = !['#/search', '#/login', '#/account', '#/admin', '#/flatmates', '#/checklist', '#/reset'].some(at)
 
   return (
     <div className={landing ? 'page landing' : 'page'}>
