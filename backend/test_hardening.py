@@ -73,3 +73,12 @@ def test_site_sends_security_headers_and_no_docs():
     assert "https://tile.openstreetmap.org" in r.headers["content-security-policy"]  # the map tiles come from this exact host
     assert r.headers["x-content-type-options"] == "nosniff"
     assert c.get("/api/docs").status_code != 200
+
+
+def test_admin_analytics_survives_a_stray_huge_budget():
+    accounts.write("INSERT INTO search_events (user_id, city, mode, budget, created) VALUES (NULL, 'Noida', 'rent', ?, 9e12)", (float("inf"),))
+    admin_user = TestClient(app)
+    admin_user.post("/auth/register", json={"name": "Ad Min", "email": "admin@example.com", "password": "secret123", "role": "owner"})
+    accounts.write("UPDATE users SET is_admin = 1 WHERE email = 'admin@example.com'")
+    r = admin_user.get("/admin/analytics")
+    assert r.status_code == 200 and r.json()["budgets"]["rent"]["₹50k+"] >= 1

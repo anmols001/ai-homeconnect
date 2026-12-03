@@ -46,7 +46,8 @@ BUY_BUCKETS = [(5e6, "Under ₹50 L"), (1e7, "₹50 L–1 Cr"), (2e7, "₹1–2 
 def analytics():
     budgets = {"rent": {label: 0 for _, label in RENT_BUCKETS}, "buy": {label: 0 for _, label in BUY_BUCKETS}}
     for e in rows("SELECT mode, budget FROM search_events WHERE mode IN ('rent', 'buy')"):
-        label = next(lab for top, lab in (RENT_BUCKETS if e["mode"] == "rent" else BUY_BUCKETS) if e["budget"] < top)
+        buckets = RENT_BUCKETS if e["mode"] == "rent" else BUY_BUCKETS
+        label = next((lab for top, lab in buckets if e["budget"] < top), buckets[-1][1])  # a stray huge value lands in the top bucket, not a 500
         budgets[e["mode"]][label] += 1
     count = lambda sql: row(sql)["n"]  # noqa: E731
     return {
