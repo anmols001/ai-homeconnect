@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { BookVisit } from './Visits'
 import { api, ruleChips, rupees, type Rules, type User } from './api'
 
 const HomeMap = lazy(() => import('./HomeMap')) // map code loads only when someone opens the map
@@ -376,6 +377,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
                       <button type="button" className="ghost mono" aria-pressed={compare.includes(id)}
                         disabled={!compare.includes(id) && compare.length >= 3} onClick={() => setCompare((c) => toggle(c, id, 3))}>
                         {compare.includes(id) ? '✓ Comparing' : '+ Compare'}</button>
+                      {user?.role === 'tenant' && !r.listing.sample && <BookVisit listingId={id} />}
                       {user && (reported.includes(id) ? <p className="faint small-text">Thanks, we’ll check it.</p> : (
                         <details className="report">
                           <summary className="mono">Report</summary>

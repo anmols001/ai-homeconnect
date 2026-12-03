@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, type User } from './api'
 import OwnerHomes from './OwnerHomes'
+import { VisitList } from './Visits'
 
 function Verification({ user }: { user: User }) {
   const [sent, setSent] = useState(!!user.verify_note)
@@ -307,6 +308,7 @@ export default function Account({ user, onLogout, onUser }: { user: User; onLogo
 
       <div className="results-col">
         {user.role === 'owner' && <OwnerHomes />}
+        <VisitList user={user} />
         {error && <p role="alert" className="error">{error}</p>}
         <p className="mono">Your stays</p>
         <h2 className="section-title">{user.role === 'owner' ? 'Homes you rent out' : 'Homes you have rented'}</h2>

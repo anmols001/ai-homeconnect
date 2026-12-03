@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 import admin
 import flatmates
 import listings
+import visits
 from accounts import init_db, living_for, optional_user, router as accounts_router, write
 from costs import costs, price_check, rates_by_locality
 from nlp import parse
@@ -17,11 +18,13 @@ from tips import tips
 init_db()
 listings.init_listings()
 flatmates.init_flatmates()
+visits.init_visits()
 app = FastAPI(title="AI HomeConnect")
 app.include_router(accounts_router)
 app.include_router(listings.router)
 app.include_router(admin.router)
 app.include_router(flatmates.router)
+app.include_router(visits.router)
 
 
 class Household(BaseModel):

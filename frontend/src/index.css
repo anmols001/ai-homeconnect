@@ -335,3 +335,7 @@ label.q { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .panel-remove:hover { color: #ffb4a8; }
 .about { margin: 10px 0 0; font-family: var(--serif); font-style: italic; }
 .home .notice a { color: inherit; font-weight: 600; }
+
+/* "Book a visit" form inside a result card */
+.book > div { align-items: stretch; width: 190px; gap: 6px; }
+.book select, .book input { font: inherit; font-size: 13px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; }
