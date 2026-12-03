@@ -23,8 +23,11 @@ export default function App() {
     const onHash = () => {
       const go = () => { flushSync(() => setRoute(location.hash)); window.scrollTo(0, 0) }
       // cross-fade between pages where the browser supports it, plain switch elsewhere
-      if (document.startViewTransition) document.startViewTransition(go)
-      else go()
+      if (document.startViewTransition) {
+        // a fast second navigation skips the first transition; that rejects these promises and is harmless
+        const vt = document.startViewTransition(go)
+        vt.ready.catch(() => undefined); vt.finished.catch(() => undefined)
+      } else go()
     }
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)

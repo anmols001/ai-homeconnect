@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { BookVisit } from './Visits'
 import { translate, useT } from './i18n'
-import { api, ruleChips, rupees, type Rules, type User } from './api'
+import { amenityName, api, ruleChips, rupees, type Rules, type User } from './api'
 
 const HomeMap = lazy(() => import('./HomeMap')) // map code loads only when someone opens the map
 
@@ -22,7 +22,6 @@ const PERSONA_NAMES: Record<string, string> = { young_professional: 'Working pro
 const FURNISHING: Record<string, string> = { unfurnished: 'Unfurnished', semi: 'Semi-furnished', full: 'Fully furnished' }
 const HOUSEHOLD: [string, string][] = [['bachelor', 'Bachelor(s)'], ['non_veg', 'Eat non-veg'], ['pets', 'Have pets']]
 const REPORT_REASONS: [string, string][] = [['broker', 'This is a broker'], ['fake', 'Fake or wrong details'], ['already_rented', 'Already rented']]
-const amenityName = (a: string) => translate(a.replace('_', ' ').replace('metro nearby', 'near metro'))
 const inr = (p: number, mode: string) => (mode === 'rent' ? translate('{price} a month', { price: rupees(p) }) : rupees(p))
 const css = (vars: Record<string, number>) => vars as CSSProperties
 
@@ -118,6 +117,10 @@ export default function Search({ user }: { user: User | null | undefined }) {
   const [pinned, setPinned] = useState<[number, number] | null>(null) // office picked by clicking the map; beats the list
   const work = pinned ?? hubs[hub]
   const set = (k: string, v: string | number) => { if (k === 'city' || k === 'hub') setPinned(null); setF({ ...f, [k]: v }) }
+
+  // show homes straight away with the default choices, instead of an empty page
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (meta && !searched) search() }, [meta])
 
   async function fill() {
     if (!q.trim()) return

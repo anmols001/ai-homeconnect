@@ -29,3 +29,6 @@ export function useT() {
   const { lang, setLang } = useContext(LangContext)
   return { t: translate, lang, setLang }
 }
+
+/** Locale for dates, following the chosen language. */
+export const locale = () => (current === 'hi' ? 'hi-IN' : 'en-IN')

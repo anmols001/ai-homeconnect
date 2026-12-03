@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { api } from './api'
+import { translate as t } from './i18n'
 
 type Owner = { id: number; name: string; email: string; verify_note: string }
 type Reported = { id: number; title: string; city: string; active: number; owner_name: string | null; reports: number; reasons: string }
@@ -17,7 +18,7 @@ function Bars({ data }: { data: Record<string, number> }) {
   return (
     <div className="bars">
       {Object.entries(data).map(([k, v]) => (
-        <div key={k} className="bar-row wide"><span>{k}</span><span className="bar"><i style={{ '--v': (v / max) * 100 } as CSSProperties} /></span><span>{v}</span></div>
+        <div key={k} className="bar-row wide"><span>{t(k)}</span><span className="bar"><i style={{ '--v': (v / max) * 100 } as CSSProperties} /></span><span>{v}</span></div>
       ))}
     </div>
   )
@@ -49,8 +50,8 @@ export default function Admin() {
 
   return (
     <main className="wrap admin">
-      <p className="mono">Admin</p>
-      <h1 className="section-title">Keeping it broker-free</h1>
+      <p className="mono">{t('Admin')}</p>
+      <h1 className="section-title">{t('Keeping it broker-free')}</h1>
       {error && <p role="alert" className="error">{error}</p>}
 
       {stats && (
@@ -58,59 +59,59 @@ export default function Admin() {
           <dl className="stats">
             {([['Tenants', stats.users.tenant ?? 0], ['Owners', stats.users.owner ?? 0], ['Homes listed', stats.listings],
               ['By owners', stats.owner_listings], ['Stays', stats.stays], ['Reviews', stats.reviews], ['Searches', stats.searches]] as const)
-              .map(([k, v]) => <div key={k}><dt className="mono faint">{k}</dt><dd>{v}</dd></div>)}
+              .map(([k, v]) => <div key={k}><dt className="mono faint">{t(k)}</dt><dd>{v}</dd></div>)}
           </dl>
           <div className="admin-grid">
-            <section><p className="mono">Rent budgets searched</p><Bars data={stats.budgets.rent} /></section>
-            <section><p className="mono">Buy budgets searched</p><Bars data={stats.budgets.buy} /></section>
-            <section><p className="mono">Top cities</p><Bars data={Object.fromEntries(stats.top_cities.map((c) => [c.city, c.n]))} /></section>
-            <section><p className="mono">Most saved homes</p>
+            <section><p className="mono">{t('Rent budgets searched')}</p><Bars data={stats.budgets.rent} /></section>
+            <section><p className="mono">{t('Buy budgets searched')}</p><Bars data={stats.budgets.buy} /></section>
+            <section><p className="mono">{t('Top cities')}</p><Bars data={Object.fromEntries(stats.top_cities.map((c) => [c.city, c.n]))} /></section>
+            <section><p className="mono">{t('Most saved homes')}</p>
               {stats.most_saved.length ? <ol className="plain">{stats.most_saved.map((s) => <li key={s.id}>{s.title}, {s.city} <span className="faint">· {s.n}</span></li>)}</ol>
-                : <p className="faint small-text">No saves yet.</p>}</section>
+                : <p className="faint small-text">{t('No saves yet.')}</p>}</section>
           </div>
         </>
       )}
 
       <section className="admin-block">
-        <p className="mono">Owner verification</p>
-        {owners.length === 0 ? <p className="faint small-text">No owners waiting.</p> : (
+        <p className="mono">{t('Owner verification')}</p>
+        {owners.length === 0 ? <p className="faint small-text">{t('No owners waiting.')}</p> : (
           <ul className="homes">{owners.map((o) => (
             <li key={o.id} className="home stay">
-              <div><h3 className="title">{o.name}</h3><p className="meta">{o.email}</p><p className="notice">Proof: {o.verify_note}</p></div>
+              <div><h3 className="title">{o.name}</h3><p className="meta">{o.email}</p><p className="notice">{t('Proof: {note}', { note: o.verify_note })}</p></div>
               <div className="home-side"><div className="actions">
-                <button type="button" className="ghost mono" onClick={() => act(`/admin/verify/${o.id}`, { approve: true })}>Approve</button>
-                <button type="button" className="ghost mono" onClick={() => act(`/admin/verify/${o.id}`, { approve: false })}>Reject</button>
+                <button type="button" className="ghost mono" onClick={() => act(`/admin/verify/${o.id}`, { approve: true })}>{t('Approve')}</button>
+                <button type="button" className="ghost mono" onClick={() => act(`/admin/verify/${o.id}`, { approve: false })}>{t('Reject')}</button>
               </div></div>
             </li>))}</ul>
         )}
       </section>
 
       <section className="admin-block">
-        <p className="mono">Reported listings · 3 reports hide a home automatically</p>
-        {reported.length === 0 ? <p className="faint small-text">Nothing reported.</p> : (
+        <p className="mono">{t('Reported listings · 3 reports hide a home automatically')}</p>
+        {reported.length === 0 ? <p className="faint small-text">{t('Nothing reported.')}</p> : (
           <ul className="homes">{reported.map((r) => (
             <li key={r.id} className="home stay">
               <div>
-                <p className="mono faint">{r.active ? 'Visible' : 'Hidden'} · {r.reports} report{r.reports === 1 ? '' : 's'}</p>
+                <p className="mono faint">{t(r.active ? 'Visible' : 'Hidden')} · {t(r.reports === 1 ? '{n} report' : '{n} reports', { n: r.reports })}</p>
                 <h3 className="title">{r.title}<span>, {r.city}</span></h3>
-                <p className="meta">Owner: {r.owner_name ?? 'sample data'} · Reasons: {r.reasons.split(',').map((x) => REASON[x] ?? x).join(', ')}</p>
+                <p className="meta">{t('Owner: {name} · Reasons: {reasons}', { name: r.owner_name ?? t('sample data'), reasons: r.reasons.split(',').map((x) => t(REASON[x] ?? x)).join(', ') })}</p>
               </div>
               <div className="home-side"><div className="actions">
-                <button type="button" className="ghost mono" onClick={() => act(`/listings/${r.id}/active`, { active: !r.active })}>{r.active ? 'Hide' : 'Restore'}</button>
+                <button type="button" className="ghost mono" onClick={() => act(`/listings/${r.id}/active`, { active: !r.active })}>{t(r.active ? 'Hide' : 'Restore')}</button>
               </div></div>
             </li>))}</ul>
         )}
       </section>
 
       <section className="admin-block">
-        <p className="mono">Import listings from CSV</p>
-        <p className="faint small-text">First line is the header. Amenities are separated with |. Bad rows are skipped and listed below.</p>
-        <textarea className="csv" rows={6} value={csv} placeholder={CSV_HINT} onChange={(e) => setCsv(e.target.value)} aria-label="CSV data" />
-        <div className="stay-actions"><button type="button" className="btn" disabled={!csv.trim()} onClick={runImport}>Import</button></div>
+        <p className="mono">{t('Import listings from CSV')}</p>
+        <p className="faint small-text">{t('First line is the header. Amenities are separated with |. Bad rows are skipped and listed below.')}</p>
+        <textarea className="csv" rows={6} value={csv} placeholder={CSV_HINT} onChange={(e) => setCsv(e.target.value)} aria-label={t('CSV data')} />
+        <div className="stay-actions"><button type="button" className="btn" disabled={!csv.trim()} onClick={runImport}>{t('Import')}</button></div>
         {imported && (
           <div className="notice" role="status">
-            Imported {imported.imported} home{imported.imported === 1 ? '' : 's'}.
-            {imported.errors.map((e) => <div key={e.line}>Line {e.line}: {e.error}</div>)}
+            {t(imported.imported === 1 ? 'Imported {n} home.' : 'Imported {n} homes.', { n: imported.imported })}
+            {imported.errors.map((e) => <div key={e.line}>{t('Line {line}: {error}', { line: e.line, error: e.error })}</div>)}
           </div>
         )}
       </section>

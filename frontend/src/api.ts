@@ -35,3 +35,6 @@ export function ruleChips(r: Rules = {}): string[] {
 /** ₹ amounts the way people say them: ₹24,000 · ₹12 L · ₹1.25 Cr */
 export const rupees = (n: number) =>
   n >= 1e7 ? `₹${(n / 1e7).toFixed(2)}${translate(' Cr')}` : n >= 1e5 ? `₹${(n / 1e5).toFixed(n >= 1e6 ? 0 : 1)}${translate(' L')}` : `₹${Math.round(n).toLocaleString('en-IN')}`
+
+/** An amenity key such as `metro_nearby`, as shown to people. */
+export const amenityName = (a: string) => translate(a.replace('_', ' ').replace('metro nearby', 'near metro'))
