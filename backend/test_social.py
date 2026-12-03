@@ -85,8 +85,8 @@ def test_change_password_and_name():
     assert c.post("/auth/password", json={"current": "wrong-pass", "new": "newsecret99"}).status_code == 403
     assert c.post("/auth/password", json={"current": "secret123", "new": "short"}).status_code == 422
     assert c.post("/auth/password", json={"current": "secret123", "new": "newsecret99"}).status_code == 200
-    assert c.get("/auth/me").status_code == 200  # this device stays logged in
-    assert other.get("/auth/me").status_code == 401  # other devices are logged out
+    assert c.get("/auth/me").json() is not None  # this device stays logged in
+    assert other.get("/auth/me").json() is None  # other devices are logged out
     assert TestClient(app).post("/auth/login", json={"email": "pwuser@example.com", "password": "secret123"}).status_code == 401
     assert TestClient(app).post("/auth/login", json={"email": "pwuser@example.com", "password": "newsecret99"}).status_code == 200
     assert c.post("/auth/profile", json={"name": "  Pooja Rao "}).json()["name"] == "Pooja Rao"

@@ -35,10 +35,10 @@ def test_register_login_logout():
     assert c.get("/auth/me").json()["name"] == "asha"
     assert "pw" not in c.get("/auth/me").json()
     c.post("/auth/logout")
-    assert c.get("/auth/me").status_code == 401
+    assert c.get("/auth/me").json() is None
     assert c.post("/auth/login", json={"email": "asha@example.com", "password": "wrong-pass"}).status_code == 401
     assert c.post("/auth/login", json={"email": "ASHA@example.com", "password": "secret123"}).status_code == 200
-    assert c.get("/auth/me").status_code == 200
+    assert c.get("/auth/me").json() is not None
     dup = {"name": "asha", "email": "asha@example.com", "password": "secret123", "role": "tenant"}
     assert c.post("/auth/register", json=dup).status_code == 409
     assert c.post("/auth/register", json={**dup, "email": "new@example.com", "password": "short"}).status_code == 422

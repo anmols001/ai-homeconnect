@@ -280,8 +280,8 @@ def logout(response: Response, session: Optional[str] = Cookie(None)):
 
 
 @router.get("/auth/me")
-def me(u=Depends(current_user)):
-    return u
+def me(u=Depends(optional_user)):
+    return u  # null, not 401, when logged out: the page asks on every load and a 401 is logged as a browser error
 
 
 class ChangePassword(BaseModel):

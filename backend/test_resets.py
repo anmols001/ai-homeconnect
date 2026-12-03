@@ -44,7 +44,7 @@ def test_reset_changes_the_password_and_logs_everyone_out(mails):
     assert c.post("/auth/reset", json={"token": token, "password": "short"}).status_code == 422
     assert c.post("/auth/reset", json={"token": "wrong" + token, "password": NEW}).status_code == 400
     assert c.post("/auth/reset", json={"token": token, "password": NEW}).status_code == 200
-    assert phone.get("/auth/me").status_code == laptop.get("/auth/me").status_code == 401  # every old login is dead
+    assert phone.get("/auth/me").json() is None and laptop.get("/auth/me").json() is None  # every old login is dead
     assert c.post("/auth/login", json={"email": "rsreset@example.com", "password": "secret123"}).status_code == 401
     assert c.post("/auth/login", json={"email": "rsreset@example.com", "password": NEW}).status_code == 200
     assert c.post("/auth/reset", json={"token": token, "password": "another-pass-1"}).status_code == 400  # one use only
