@@ -97,6 +97,7 @@ To send real email, set these on the host (any SMTP service works, for example a
 | `SMTP_USER`, `SMTP_PASSWORD` | Login for that server |
 | `SMTP_FROM` | The "From" address (defaults to `SMTP_USER`) |
 | `SITE_URL` | Your public address, such as `https://homeconnect.example.com`, so the link in the email points at the live site |
+| `HC_DOCS` | Set to `1` to turn on the API docs page at `/docs` (off by default, because it lists every endpoint) |
 
 ## Project layout
 

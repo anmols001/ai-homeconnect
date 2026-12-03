@@ -121,7 +121,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
 
   // show homes straight away with the default choices, instead of an empty page
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (meta && !searched) search() }, [meta])
+  useEffect(() => { if (meta && !searched) search(undefined, undefined, true) }, [meta])
 
   async function fill() {
     if (!q.trim()) return
@@ -143,7 +143,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
 
   function pickOffice(p: [number, number]) { setPinned(p); search(undefined, { f, amenities, work: p }) }
 
-  async function search(e?: FormEvent, over?: { f: typeof f; amenities: string[]; work?: [number, number] }) {
+  async function search(e?: FormEvent, over?: { f: typeof f; amenities: string[]; work?: [number, number] }, quiet = false) {
     e?.preventDefault()
     if (!meta) return
     const form = over?.f ?? f, am = over?.amenities ?? amenities
@@ -152,7 +152,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
       mode: form.mode, city: form.city, work: over?.work ?? work, people: form.people, max_commute: form.commute,
       max_budget: form.mode === 'buy' ? form.budget * 1e5 : form.budget, // buy budget is typed in lakh, rent in ₹ a month
       bhk: form.bhk ? [Number(form.bhk)] : [], furnishing: form.furnishing ? [form.furnishing] : [],
-      amenities: am, strict_amenities: am.length > 0, household, weights, saved_ids: saved,
+      amenities: am, strict_amenities: am.length > 0, household, weights, saved_ids: saved, log: !quiet,
     }
     try {
       const [res, advice] = await Promise.all([api<Result[]>('/recommend', body), api<Tip[]>('/recommend/tips', body).catch(() => [] as Tip[])])

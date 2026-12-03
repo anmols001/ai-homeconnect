@@ -15,7 +15,7 @@ from datetime import date
 from pathlib import Path
 from typing import Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 DB = os.environ.get("HC_DB", str(Path(__file__).parent / "data" / "app.db"))
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS reviews (
 
 # ---------- database helpers ----------
 def _con():
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(DB, timeout=10)  # wait for another writer instead of failing at once with 'database is locked'
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     return con
@@ -64,9 +64,17 @@ def write(sql, args=()):
         return con.execute(sql, args).lastrowid
 
 
+def write_many(statements):
+    """Several writes that must all happen or none: a crash half way leaves nothing changed."""
+    with closing(_con()) as con, con:
+        for sql, args in statements:
+            con.execute(sql, args)
+
+
 def init_db():
     Path(DB).parent.mkdir(parents=True, exist_ok=True)
     with closing(_con()) as con:
+        con.execute("PRAGMA journal_mode = WAL")  # readers no longer block the writer; the setting stays in the file
         con.executescript(SCHEMA)
     # columns added after the first release; ALTER keeps existing accounts instead of needing a fresh DB
     migrations = {
@@ -128,12 +136,21 @@ def require_admin(u=Depends(current_user)):
 
 # shortcut: in-memory and per-process, resets on restart; move to the DB or Redis if run with several workers
 FAILED_LOGINS: Dict[str, List[float]] = {}
+IP_LIMIT = 20  # wrong passwords per 15 minutes from one address, over all accounts; behind a proxy every visitor shares one address
+MAX_TRACKED = 5000  # keys kept, so someone trying thousands of made-up emails cannot fill the memory
+DUMMY_HASH = hash_pw("not a real password")  # an unknown email costs the same time as a wrong password, so timing does not reveal accounts
 
 
-def too_many_attempts(email: str) -> bool:
-    recent = [t for t in FAILED_LOGINS.get(email, []) if t > time.time() - 900]
-    FAILED_LOGINS[email] = recent
-    return len(recent) >= 5
+def too_many_attempts(key: str, limit: int = 5) -> bool:
+    now = time.time()
+    if len(FAILED_LOGINS) > MAX_TRACKED:
+        for k in [k for k, v in FAILED_LOGINS.items() if not v or v[-1] < now - 900]:
+            del FAILED_LOGINS[k]
+        if len(FAILED_LOGINS) > MAX_TRACKED:
+            FAILED_LOGINS.clear()
+    recent = [t for t in FAILED_LOGINS.get(key, []) if t > now - 900]
+    FAILED_LOGINS[key] = recent
+    return len(recent) >= limit
 
 
 # ---------- request bodies ----------
@@ -148,8 +165,8 @@ class Register(BaseModel):
 
 
 class Login(BaseModel):
-    email: str
-    password: str
+    email: str = Field(max_length=120)
+    password: str = Field(max_length=128)
 
 
 class NewStay(BaseModel):
@@ -252,20 +269,26 @@ def register(body: Register, response: Response):
     email = body.email.strip().lower()
     if row("SELECT 1 FROM users WHERE email = ?", (email,)):
         raise HTTPException(409, "An account with this email already exists")
-    uid = write("INSERT INTO users (name, email, role, pw, created) VALUES (?, ?, ?, ?, ?)",
-                (body.name.strip(), email, body.role, hash_pw(body.password), time.time()))
+    try:
+        uid = write("INSERT INTO users (name, email, role, pw, created) VALUES (?, ?, ?, ?, ?)",
+                    (body.name.strip(), email, body.role, hash_pw(body.password), time.time()))
+    except sqlite3.IntegrityError:  # someone registered this email between the check above and now
+        raise HTTPException(409, "An account with this email already exists") from None
     start_session(response, uid)
     return row(f"SELECT {USER_COLS} FROM users u WHERE u.id = ?", (uid,))
 
 
 @router.post("/auth/login")
-def login(body: Login, response: Response):
+def login(body: Login, response: Response, request: Request):
     email = body.email.strip().lower()
-    if too_many_attempts(email):
+    ip = "ip:" + (request.client.host if request.client else "?")
+    if too_many_attempts(email) or too_many_attempts(ip, IP_LIMIT):
         raise HTTPException(429, "Too many wrong attempts. Try again in 15 minutes.")
     u = row("SELECT * FROM users WHERE email = ?", (email,))
-    if not u or not check_pw(body.password, u["pw"]):
-        FAILED_LOGINS.setdefault(email, []).append(time.time())
+    ok = check_pw(body.password, u["pw"] if u else DUMMY_HASH)
+    if not (u and ok):
+        for key in (email, ip):
+            FAILED_LOGINS.setdefault(key, []).append(time.time())
         raise HTTPException(401, "Wrong email or password")
     start_session(response, u["id"])
     return row(f"SELECT {USER_COLS} FROM users u WHERE u.id = ?", (u["id"],))
@@ -296,8 +319,8 @@ def change_password(body: ChangePassword, response: Response, u=Depends(current_
     if not check_pw(body.current, row("SELECT pw FROM users WHERE id = ?", (u["id"],))["pw"]):
         FAILED_LOGINS.setdefault(u["email"], []).append(time.time())
         raise HTTPException(403, "Your current password is wrong")
-    write("UPDATE users SET pw = ? WHERE id = ?", (hash_pw(body.new), u["id"]))
-    write("DELETE FROM sessions WHERE user_id = ?", (u["id"],))  # logs out every other device
+    write_many([("UPDATE users SET pw = ? WHERE id = ?", (hash_pw(body.new), u["id"])),
+                ("DELETE FROM sessions WHERE user_id = ?", (u["id"],))])  # the second line logs out every other device
     start_session(response, u["id"])
     return {"ok": True}
 

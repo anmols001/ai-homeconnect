@@ -1,9 +1,12 @@
 """AI HomeConnect API. Dev: uvicorn app:app --reload   Production (API + built website): uvicorn server:root"""
+import os
 import time
 from typing import Dict, List, Literal, Optional, Tuple
 
-from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 import admin
 import flatmates
@@ -21,7 +24,17 @@ listings.init_listings()
 flatmates.init_flatmates()
 visits.init_visits()
 resets.init_resets()
-app = FastAPI(title="AI HomeConnect")
+# the API docs page lists every endpoint, so it is off unless you ask for it: HC_DOCS=1 uvicorn app:app
+docs = os.environ.get("HC_DOCS") == "1"
+app = FastAPI(title="AI HomeConnect", docs_url="/docs" if docs else None, redoc_url=None, openapi_url="/openapi.json" if docs else None)
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_input(request: Request, exc: RequestValidationError):
+    # FastAPI's own reply echoes the bad input back, and a NaN in it cannot be written as JSON, which turned a 422 into a 500
+    return JSONResponse(status_code=422, content={"detail": [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]})
+
+
 app.include_router(accounts_router)
 app.include_router(listings.router)
 app.include_router(admin.router)
@@ -37,21 +50,23 @@ class Household(BaseModel):
 
 
 class Profile(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)  # NaN slipped past the "too far from the city" check and crashed the search
     mode: Literal["buy", "rent"]
     city: str
     work: Tuple[float, float]  # (lat, lng), usually picked from /meta hubs
     max_budget: float = Field(gt=0)
     max_commute: float = Field(gt=0, le=180)
     people: int = Field(ge=1, le=12)
-    bhk: List[int] = []
-    furnishing: List[Literal["unfurnished", "semi", "full"]] = []
-    possession: List[Literal["ready", "under_construction"]] = []
-    amenities: List[str] = []
+    bhk: List[int] = Field([], max_length=10)
+    furnishing: List[Literal["unfurnished", "semi", "full"]] = Field([], max_length=3)
+    possession: List[Literal["ready", "under_construction"]] = Field([], max_length=2)
+    amenities: List[str] = Field([], max_length=20)
     strict_amenities: bool = False
     household: Household = Household()
     persona: Optional[Literal["young_professional", "family", "investor", "remote_worker"]] = None
     weights: Dict[str, float] = {}
-    saved_ids: List[int] = []
+    saved_ids: List[int] = Field([], max_length=500)
+    log: bool = True  # False for the search the page runs by itself on open, so the admin count only holds real searches
     limit: int = Field(20, ge=1, le=100)
 
 
@@ -80,8 +95,10 @@ def recommend_route(p: Profile, u=Depends(optional_user)):
     all_listings = listings.load()
     by_id = {l["id"]: l for l in all_listings}
     saved = [by_id[i] for i in p.saved_ids if i in by_id]
-    write("INSERT INTO search_events (user_id, city, mode, budget, created) VALUES (?, ?, ?, ?, ?)",
-          (u and u["id"], p.city, p.mode, p.max_budget, time.time()))
+    if p.log:
+        write("INSERT INTO search_events (user_id, city, mode, budget, created) VALUES (?, ?, ?, ?, ?)",
+              (u and u["id"], p.city, p.mode, p.max_budget, time.time()))
+        write("DELETE FROM search_events WHERE created < ?", (time.time() - 90 * 86400,))  # keeps the table from growing for ever
     results = recommend(all_listings, profile, saved, p.limit)
     rates = rates_by_locality(all_listings)
     notes = living_for([r["listing"]["id"] for r in results])

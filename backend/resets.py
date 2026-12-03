@@ -13,7 +13,7 @@ from email.message import EmailMessage
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel, Field
 
-from accounts import EMAIL, _con, hash_pw, row, sha, write
+from accounts import EMAIL, _con, hash_pw, row, sha, write, write_many
 
 log = logging.getLogger("uvicorn.error")
 LINK_MINUTES = 30
@@ -78,7 +78,9 @@ def reset(body: Reset):
     r = row("SELECT user_id FROM password_resets WHERE token_hash = ? AND expires > ?", (sha(body.token), time.time()))
     if not r:
         raise HTTPException(400, "This link has expired or was already used. Ask for a new one.")
-    write("UPDATE users SET pw = ? WHERE id = ?", (hash_pw(body.password), r["user_id"]))
-    write("DELETE FROM password_resets WHERE user_id = ?", (r["user_id"],))  # one use only, and any older links die too
-    write("DELETE FROM sessions WHERE user_id = ?", (r["user_id"],))  # logs out every device, in case the account was not safe
+    write_many([  # all three or none: a crash in between must not leave the link usable or the old logins alive
+        ("UPDATE users SET pw = ? WHERE id = ?", (hash_pw(body.password), r["user_id"])),
+        ("DELETE FROM password_resets WHERE user_id = ?", (r["user_id"],)),  # one use only, and any older links die too
+        ("DELETE FROM sessions WHERE user_id = ?", (r["user_id"],)),  # logs out every device, in case the account was not safe
+    ])
     return {"ok": True}
