@@ -339,3 +339,12 @@ label.q { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 /* "Book a visit" form inside a result card */
 .book > div { align-items: stretch; width: 190px; gap: 6px; }
 .book select, .book input { font: inherit; font-size: 13px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; }
+
+/* Rent checklist */
+.checklist { max-width: 760px; }
+.check-group { border: 0; padding: 0; margin: 28px 0 0; }
+.check-group legend { padding: 0 0 10px; color: var(--muted); }
+.check-item { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.check-item input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+.check-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.check-item input:checked + span strong { text-decoration: line-through; color: var(--muted); }
