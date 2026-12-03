@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useT } from './i18n'
 
 type Item = { id: string; text: string; why: string }
 const SECTIONS: { title: string; items: Item[] }[] = [
@@ -47,6 +48,7 @@ function loadTicks(): string[] {
 }
 
 export default function Checklist() {
+  const { t } = useT()
   const [done, setDone] = useState<string[]>(loadTicks)
   function toggle(id: string) {
     const next = done.includes(id) ? done.filter((d) => d !== id) : [...done, id]
@@ -56,27 +58,27 @@ export default function Checklist() {
 
   return (
     <main className="wrap checklist">
-      <p className="mono">Renting a home</p>
-      <h1 className="section-title">Before you sign, and after</h1>
-      <p className="lede">A plain checklist for tenants. Your ticks are saved in this browser only.</p>
-      <p className="mono" role="status" aria-live="polite">{done.length} of {TOTAL} done</p>
+      <p className="mono">{t('Renting a home')}</p>
+      <h1 className="section-title">{t('Before you sign, and after')}</h1>
+      <p className="lede">{t('A plain checklist for tenants. Your ticks are saved in this browser only.')}</p>
+      <p className="mono" role="status" aria-live="polite">{t('{done} of {total} done', { done: done.length, total: TOTAL })}</p>
       {SECTIONS.map((s) => (
         <fieldset key={s.title} className="check-group">
-          <legend className="mono">{s.title}</legend>
+          <legend className="mono">{t(s.title)}</legend>
           {s.items.map((i) => (
             <label key={i.id} className="check-item">
               <input type="checkbox" checked={done.includes(i.id)} onChange={() => toggle(i.id)} />
-              <span><strong>{i.text}</strong><small>{i.why}</small></span>
+              <span><strong>{t(i.text)}</strong><small>{t(i.why)}</small></span>
             </label>
           ))}
         </fieldset>
       ))}
       <p className="faint small-text">
-        This is general information, not legal advice. Rules differ by state and change, so check the details for your city.
-        Points were checked in December 2026 against:{' '}
-        <a href="https://blog.ipleaders.in/stamp-duty-attestation-registration-lease-agreements/" rel="noreferrer">stamp duty and registration of leases</a>,{' '}
-        <a href="https://www.deccanherald.com/india/union-cabinet-approves-model-tenancy-act-district-wise-rent-courts-new-security-deposit-rules-992937.html" rel="noreferrer">the Model Tenancy Act</a> and{' '}
-        <a href="https://cleartax.in/s/landlord-pan-card-mandatory-for-hra-exemption" rel="noreferrer">the landlord’s PAN for HRA</a>.
+        {t('This is general information, not legal advice. Rules differ by state and change, so check the details for your city.')}{' '}
+        {t('Points were checked in December 2026 against:')}{' '}
+        <a href="https://blog.ipleaders.in/stamp-duty-attestation-registration-lease-agreements/" rel="noreferrer">{t('stamp duty and registration of leases')}</a>,{' '}
+        <a href="https://www.deccanherald.com/india/union-cabinet-approves-model-tenancy-act-district-wise-rent-courts-new-security-deposit-rules-992937.html" rel="noreferrer">{t('the Model Tenancy Act')}</a> {t('and')}{' '}
+        <a href="https://cleartax.in/s/landlord-pan-card-mandatory-for-hra-exemption" rel="noreferrer">{t('the landlord’s PAN for HRA')}</a>.
       </p>
     </main>
   )

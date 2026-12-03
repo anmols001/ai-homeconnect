@@ -7,11 +7,13 @@ import Checklist from './Checklist'
 import Flatmates from './Flatmates'
 import Landing from './Landing'
 import Reset from './Reset'
+import { useT } from './i18n'
 import Search from './Search'
 
 const Admin = lazy(() => import('./Admin')) // only admins ever load this code
 
 export default function App() {
+  const { t, lang, setLang } = useT()
   const [route, setRoute] = useState(location.hash)
   const [user, setUser] = useState<User | null>() // undefined while we check the login cookie
 
@@ -36,7 +38,7 @@ export default function App() {
     : at('#/login') ? <Auth onDone={setUser} />
       : at('#/account') ? needsLogin(<Account user={user!} onLogout={() => setUser(null)} onUser={setUser} />)
         : at('#/flatmates') ? needsLogin(<Flatmates user={user!} />)
-        : at('#/admin') ? needsLogin(user?.is_admin ? <Suspense fallback={null}><Admin /></Suspense> : <main className="wrap"><p className="lede">This page is for admins only.</p></main>)
+        : at('#/admin') ? needsLogin(user?.is_admin ? <Suspense fallback={null}><Admin /></Suspense> : <main className="wrap"><p className="lede">{t('This page is for admins only.')}</p></main>)
           : <Landing />
   const landing = !['#/search', '#/login', '#/account', '#/admin', '#/flatmates', '#/checklist', '#/reset'].some(at)
 
@@ -45,15 +47,17 @@ export default function App() {
       <header className="wrap top">
         <a className="brand" href="#/">AI Home<span>Connect</span></a>
         <nav className="mono nav">
-          <a href="#/search">Find a home</a>
-          <a href="#/checklist">Rent checklist</a>
-          {user?.role === 'tenant' ? <a href="#/flatmates">Flatmates</a> : null}
+          <a href="#/search">{t('Find a home')}</a>
+          <a href="#/checklist">{t('Rent checklist')}</a>
+          {user?.role === 'tenant' ? <a href="#/flatmates">{t('Flatmates')}</a> : null}
           {user?.is_admin ? <a href="#/admin">Admin</a> : null}
-          {user ? <a href="#/account">{user.role === 'owner' ? 'My homes' : 'My stays'}</a> : <a href="#/login">Log in</a>}
+          {user ? <a href="#/account">{t(user.role === 'owner' ? 'My homes' : 'My stays')}</a> : <a href="#/login">{t('Log in')}</a>}
+          <button type="button" className="link lang" lang={lang === 'en' ? 'hi' : 'en'} aria-label={t('Change language')}
+            onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>{lang === 'en' ? 'हिन्दी' : 'English'}</button>
         </nav>
       </header>
       {view}
-      <footer className="wrap mono">A final-year project · Listings marked “sample” are made-up data, not real homes</footer>
+      <footer className="wrap mono">{t('A final-year project · Listings marked “sample” are made-up data, not real homes')}</footer>
     </div>
   )
 }
