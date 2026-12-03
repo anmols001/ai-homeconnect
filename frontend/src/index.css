@@ -349,6 +349,13 @@ label.q { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .check-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .check-item input:checked + span strong { text-decoration: line-through; color: var(--muted); }
 
+/* place search */
+.place-row { display: flex; gap: 8px; }
+.place-row input { flex: 1; min-width: 0; }
+.place-row button, .place-list button { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; color: inherit; font: inherit; cursor: pointer; }
+.place-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.place-list button { width: 100%; text-align: left; border-radius: 10px; }
+
 /* Hindi: Devanagari falls back to the system font; italics and letter-spacing break the joined letters */
 :lang(hi) { --serif: 'Boska', 'Kohinoor Devanagari', 'Noto Serif Devanagari', Georgia, serif; --sans: 'Switzer', 'Kohinoor Devanagari', 'Noto Sans Devanagari', system-ui, sans-serif; }
 :lang(hi) * { letter-spacing: normal !important; font-style: normal !important; text-transform: none !important; }

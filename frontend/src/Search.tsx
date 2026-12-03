@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { BookVisit } from './Visits'
+import PlaceSearch from './PlaceSearch'
 import { translate, useT } from './i18n'
 import { amenityName, api, ruleChips, rupees, type Rules, type User } from './api'
 
@@ -219,6 +220,7 @@ export default function Search({ user }: { user: User | null | undefined }) {
             {pinned && <option value="__pin">📍 {t('Pinned on map')}</option>}
             {Object.keys(hubs).map((h) => <option key={h}>{h}</option>)}
           </select></label>
+        <PlaceSearch hubs={Object.values(hubs)} onPick={pickOffice} />
         <label className="field"><span className="mono">{t(f.mode === 'buy' ? 'Budget (₹ lakh)' : 'Budget (₹ a month)')}</span>
           <input type="number" min={1} required value={f.budget} onChange={(e) => set('budget', Number(e.target.value))} /></label>
         <div className="pair">

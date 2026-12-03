@@ -608,4 +608,12 @@ export const HI: Record<string, string> = {
   'Imported {n} home.': '{n} घर इम्पोर्ट हुआ।',
   'Imported {n} homes.': '{n} घर इम्पोर्ट हुए।',
   'Line {line}: {error}': 'पंक्ति {line}: {error}',
+  // ---- place search
+  'Or find your office by name': 'या अपने ऑफ़िस को नाम से खोजें',
+  'e.g. Sector 62 or Cyber Hub': 'जैसे Sector 62 या Cyber Hub',
+  'Search for your office': 'अपना ऑफ़िस खोजें',
+  'Search': 'खोजें',
+  'Nothing found near this city. OpenStreetMap knows areas and landmarks better than company names. Try those, or click the map.': 'इस शहर के पास कुछ नहीं मिला। OpenStreetMap को कंपनियों के नामों से ज़्यादा इलाक़े और मशहूर जगहें पता हैं। वे आज़माएँ, या नक़्शे पर क्लिक करें।',
+  'Search by OpenStreetMap. Your words are sent to them.': 'खोज OpenStreetMap से होती है। आपके शब्द उन्हें भेजे जाते हैं।',
+  'Place search is not available right now.': 'जगह की खोज अभी उपलब्ध नहीं है।',
 }

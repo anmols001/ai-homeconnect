@@ -38,3 +38,22 @@ export const rupees = (n: number) =>
 
 /** An amenity key such as `metro_nearby`, as shown to people. */
 export const amenityName = (a: string) => translate(a.replace('_', ' ').replace('metro nearby', 'near metro'))
+
+export type Place = { name: string; at: [number, number] }
+
+/** OpenStreetMap place search URL, limited to the area around a city's hubs (about 20 km beyond the outermost hubs). */
+export function placeSearchUrl(q: string, hubs: [number, number][], lang: string): string {
+  const lats = hubs.map((h) => h[0]), lngs = hubs.map((h) => h[1]), pad = 0.2
+  const box = [Math.min(...lngs) - pad, Math.max(...lats) + pad, Math.max(...lngs) + pad, Math.min(...lats) - pad].join(',') // left,top,right,bottom
+  return `https://nominatim.openstreetmap.org/search?${new URLSearchParams({
+    q, format: 'jsonv2', limit: '5', countrycodes: 'in', viewbox: box, bounded: '1', 'accept-language': lang,
+  })}`
+}
+
+/** Looks a place up on OpenStreetMap. Only call it when the person asks (its usage policy forbids search-as-you-type). */
+export async function findPlaces(q: string, hubs: [number, number][], lang: string): Promise<Place[]> {
+  const r = await fetch(placeSearchUrl(q, hubs, lang))
+  if (!r.ok) throw new Error(translate('Place search is not available right now.'))
+  const rows = (await r.json()) as { display_name: string; lat: string; lon: string }[]
+  return rows.map((x) => ({ name: x.display_name.split(', ').slice(0, 3).join(', '), at: [Number(x.lat), Number(x.lon)] as [number, number] }))
+}
