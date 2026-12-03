@@ -60,7 +60,6 @@ export default function App() {
         </nav>
       </header>
       {view}
-      <footer className="wrap mono">{t('A final-year project · Listings marked “sample” are made-up data, not real homes')}</footer>
     </div>
   )
 }

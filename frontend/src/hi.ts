@@ -11,7 +11,6 @@ export const HI: Record<string, string> = {
   'Log in': 'लॉग इन',
   'Change language': 'भाषा बदलें',
   'This page is for admins only.': 'यह पेज सिर्फ़ एडमिन के लिए है।',
-  'A final-year project · Listings marked “sample” are made-up data, not real homes': 'फ़ाइनल ईयर प्रोजेक्ट · “नमूना” लिखी लिस्टिंग बनावटी डेटा है, असली घर नहीं',
 
   // ---- landing
   'Owner to tenant': 'मालिक से सीधे किराएदार',
