@@ -94,7 +94,7 @@ The look was redesigned along the way (plain dashboard to a calm pink, serif sty
 7. **User study** with 10–15 people. Run `backend/evaluate.py` on their ratings for the results chapter. **Do not call anything a result until it comes from real participants.**
 8. Write the report, 8–10 slides and the 3-minute demo video.
 
-**Added since this note was written:** more workplaces and click-the-map office, rent price check, visit scheduler, rent checklist, forgot password by email, self-hosted fonts (git-ignored, fetched by `frontend/fetch-fonts.mjs`), CSV import of real figures, frontend tests.
+**Added since this note was written:** more workplaces and click-the-map office, rent price check, visit scheduler, rent checklist, forgot password by email, fonts (now Nunito Sans and Noto Sans Devanagari from npm `@fontsource`, open licence, bundled by Vite; the earlier Boska/Switzer download script is gone), CSV import of real figures, frontend tests.
 
 **Not built, by choice:** messaging between matched flatmates (they email each other), learned ranking (needs real click data).
 

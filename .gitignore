@@ -6,4 +6,3 @@ __pycache__/
 backend/data/app.db*
 .DS_Store
 .claude/
-frontend/public/

@@ -1,17 +1,10 @@
-/* Self-hosted, unmodified Fontshare files; fetch-fonts.mjs downloads them (ITF Free Font License) */
-@font-face { font-family: 'Boska'; src: url('/fonts/boska-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Boska'; src: url('/fonts/boska-400-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Switzer'; src: url('/fonts/switzer-300.woff2') format('woff2'); font-weight: 300; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Switzer'; src: url('/fonts/switzer-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Switzer'; src: url('/fonts/switzer-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Switzer'; src: url('/fonts/switzer-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
 
 :root {
   --paper: #f1e9e6; --card: #fbf6f3; --ink: #241b1f; --muted: #66575d; --line: #d9cbcd; --soft: #e6dadb;
   --hero-a: #cdb0bd; --hero-b: #e4d1d8; --cream: #fff6e3;
   --accent: #7a3550; --accent-ink: #fff6e3; --good: #2f6b3a; --bad: #9c2f1f;
   --panel: #211c1f; --panel-ink: #f3ece6; --panel-muted: #b3a6ab; --panel-line: #3a3236;
-  --serif: 'Boska', Georgia, serif; --sans: 'Switzer', system-ui, sans-serif; --mono: var(--sans);
+  --sans: 'Nunito Sans', 'Noto Sans Devanagari', system-ui, sans-serif; --display: var(--sans); --mono: var(--sans);
   --ease: cubic-bezier(.2, .7, .2, 1);
   color-scheme: light;
 }
@@ -29,7 +22,7 @@
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
-h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.02em; line-height: 1.08; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; letter-spacing: -.015em; line-height: 1.15; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .mono { font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; line-height: 1.5; margin: 0; }
@@ -38,8 +31,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.02em
 /* page shell: landing gets the soft tinted first screen */
 .landing { background: linear-gradient(180deg, var(--hero-a), var(--hero-b) 75%, var(--paper)) top / 100% 100svh no-repeat, var(--paper); }
 .top { display: flex; justify-content: space-between; align-items: center; padding-top: 20px; padding-bottom: 20px; }
-.brand { font-family: var(--serif); font-size: 25px; font-weight: 400; text-decoration: none; letter-spacing: -.01em; }
-.brand span { font-style: italic; color: var(--accent); }
+.brand { font-family: var(--display); font-size: 24px; font-weight: 700; text-decoration: none; letter-spacing: -.01em; }
+.brand span { font-weight: 400; color: var(--accent); }
 nav a { text-decoration: none; padding: 6px 0; border-bottom: 1px solid transparent; transition: border-color .3s var(--ease); }
 nav a:hover { border-color: currentColor; }
 footer { border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: 40px; color: var(--muted); }
@@ -66,7 +59,7 @@ footer { border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: 4
 .center { text-align: center; } .right { text-align: right; }
 .hero-mid { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: center; padding-top: 32px; padding-bottom: 16px; }
 .hero h1 { font-size: clamp(34px, 4.6vw, 62px); margin: 0 0 22px; }
-.hero h1 em { font-style: italic; color: var(--accent); }
+.hero h1 em { font-style: normal; color: var(--accent); }
 .lines > span { display: block; overflow: hidden; white-space: nowrap; padding-bottom: .08em; margin-bottom: -.08em; }
 .lines > span > span { display: inline-block; animation: line-up 1s var(--ease) both; animation-delay: calc(var(--d, 0) * 110ms + 150ms); }
 .lede { font-size: 18px; color: var(--ink); max-width: 32em; margin: 0 0 28px; }
@@ -78,11 +71,11 @@ footer { border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: 4
   transform-origin: top; animation: cord 1.2s var(--ease) both .2s; }
 .cord:first-child { left: 22%; } .cord:nth-child(2) { right: 22%; }
 .note { background: var(--card); border-radius: 18px; padding: 24px 24px 22px; box-shadow: 0 40px 60px -40px rgba(50, 20, 35, .55); }
-.note h2 { font-size: 26px; font-style: italic; margin: 10px 0 4px; }
+.note h2 { font-size: 26px; font-style: normal; margin: 10px 0 4px; }
 .note dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; margin: 18px 0; font-size: 15px; border-top: 1px solid var(--line); padding-top: 16px; }
 .note dt { font: 500 11px/1.9 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .note dd { margin: 0; }
-.note blockquote { margin: 0; font-family: var(--serif); font-style: italic; font-size: 19px; border-left: 1px solid var(--accent); padding-left: 14px; }
+.note blockquote { margin: 0; font-family: var(--display); font-style: normal; font-size: 19px; border-left: 1px solid var(--accent); padding-left: 14px; }
 
 .wordmark { margin: 0; text-align: center; white-space: nowrap; font: 300 11.2vw/.82 var(--sans); letter-spacing: -.03em;
   color: var(--cream); user-select: none; padding-bottom: 1.2vw; }
@@ -94,7 +87,7 @@ footer { border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: 4
 .points { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 36px; counter-reset: p; }
 .points li { border-top: 1px solid var(--ink); padding-top: 14px; counter-increment: p; }
 .points li::before { content: '0' counter(p); font: 500 12px var(--mono); letter-spacing: .07em; color: var(--muted); }
-.points b { display: block; font: italic 400 23px/1.2 var(--serif); margin: 10px 0 8px; }
+.points b { display: block; font: 700 21px/1.3 var(--display); margin: 10px 0 8px; }
 .points p { margin: 0; color: var(--muted); }
 .chips { list-style: none; padding: 0; margin: 0 0 28px; display: flex; flex-wrap: wrap; gap: 10px; }
 .chips li { border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; font: 500 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; }
@@ -105,7 +98,7 @@ footer { border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: 4
   color-scheme: dark; animation: panel-in .9s var(--ease) both; }
 .panel :focus-visible { outline-color: var(--panel-ink); }
 .panel-head { padding: 24px 22px 22px; background: linear-gradient(160deg, var(--hero-a), var(--hero-b)); color: var(--ink); }
-.panel-head h1 { font-size: 32px; font-style: italic; margin: 10px 0 0; }
+.panel-head h1 { font-size: 32px; font-style: normal; margin: 10px 0 0; }
 .field { display: block; position: relative; padding: 13px 22px; border-top: 1px solid var(--panel-line); transition: background .3s var(--ease); }
 .field:hover, .field:focus-within { background: rgba(255, 255, 255, .04); }
 .field > .mono, .field summary { color: var(--panel-muted); font-size: 11px; display: block; margin-bottom: 2px; }
@@ -136,17 +129,17 @@ input[type='range'] { accent-color: var(--hero-a); }
 
 .results-col { min-width: 0; }
 .intro { padding-top: 24px; }
-.intro-title { font: 400 clamp(32px, 4.4vw, 54px)/1.08 var(--serif); letter-spacing: -.02em; margin: 14px 0 20px; max-width: 13em; }
+.intro-title { font: 700 clamp(30px, 4vw, 48px)/1.12 var(--display); letter-spacing: -.02em; margin: 14px 0 20px; max-width: 13em; }
 .intro-title em { color: var(--accent); }
 .error { color: var(--bad); }
 .count { color: var(--muted); margin: 8px 0 4px; }
-.section-title { font-size: 34px; font-style: italic; margin: 8px 0 16px; }
+.section-title { font-size: 34px; font-style: normal; margin: 8px 0 16px; }
 .homes { list-style: none; padding: 0; margin: 0; }
 .home { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 20px; padding: 26px 0;
   animation: rise .8s var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
 .home::before { content: ''; position: absolute; inset: 0 0 auto; height: 1px; background: var(--line); transform-origin: left;
   animation: grow 1s var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.home .title { font-size: clamp(26px, 3vw, 34px); font-style: italic; margin: 8px 0 6px; }
+.home .title { font-size: clamp(26px, 3vw, 34px); font-style: normal; margin: 8px 0 6px; }
 .home .title span { font-style: normal; font-size: .55em; color: var(--muted); letter-spacing: 0; }
 .price { margin: 0; font-weight: 600; font-size: 17px; }
 .price span { font-weight: 400; color: var(--muted); }
@@ -168,14 +161,14 @@ input[type='range'] { accent-color: var(--hero-a); }
   background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--soft) 0); animation: fill 1.2s var(--ease) both;
   animation-delay: calc(var(--i, 0) * 70ms + 200ms); }
 .ring span { position: absolute; inset: 4px; border-radius: 50%; background: var(--paper); display: grid; place-items: center;
-  font-family: var(--serif); font-size: 21px; }
+  font-family: var(--display); font-size: 21px; }
 
 /* compare */
 .compare { animation: rise .6s var(--ease) both; scroll-margin-top: 16px; margin-bottom: 40px; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 15px; }
 th, td { text-align: left; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); }
-thead th { font: italic 400 20px var(--serif); }
+thead th { font: 700 16px var(--display); }
 tbody th { font: 500 11px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .tray { position: fixed; left: 50%; bottom: 20px; translate: -50% 0; z-index: 10; display: flex; gap: 14px; align-items: center;
   background: var(--panel); color: var(--panel-ink); border-radius: 999px; padding: 8px 8px 8px 22px; white-space: nowrap;
@@ -240,7 +233,7 @@ fieldset.field legend { float: left; width: 100%; padding: 0; margin-bottom: 8px
 .account { display: grid; grid-template-columns: 350px 1fr; gap: 48px; align-items: start; padding-top: 8px; padding-bottom: 120px; }
 .facts { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 10px 0; font-size: 15px; }
 .facts dd { margin: 0; text-align: right; font-weight: 600; }
-.panel blockquote, .record-box blockquote, .reviews blockquote { margin: 8px 0 0; font-family: var(--serif); font-style: italic; font-size: 18px; }
+.panel blockquote, .record-box blockquote, .reviews blockquote { margin: 8px 0 0; font-family: var(--display); font-style: normal; font-size: 18px; }
 .record-box { max-width: 420px; margin-top: 8px; }
 .small-text { font-size: 14px; margin: 6px 0 0; }
 .notice { background: var(--soft); border-radius: 12px; padding: 12px 16px; margin: 16px 0 0; font-size: 15px; }
@@ -305,7 +298,7 @@ label.q { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .admin { padding-bottom: 120px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin: 8px 0 32px; }
 .stats div { background: var(--paper); padding: 16px; }
-.stats dd { margin: 6px 0 0; font: 400 34px/1 var(--serif); }
+.stats dd { margin: 6px 0 0; font: 400 34px/1 var(--display); }
 .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; margin-bottom: 40px; }
 .bar-row.wide { grid-template-columns: 110px 1fr 32px; }
 .plain { padding-left: 18px; margin: 10px 0 0; }
@@ -333,7 +326,7 @@ label.q { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .check input { accent-color: var(--hero-a); }
 .panel-remove { display: block; width: 100%; background: none; border: 0; border-top: 1px solid var(--panel-line); color: var(--panel-muted); padding: 14px 22px; cursor: pointer; text-align: left; font-size: 11px; }
 .panel-remove:hover { color: #ffb4a8; }
-.about { margin: 10px 0 0; font-family: var(--serif); font-style: italic; }
+.about { margin: 10px 0 0; font-family: var(--display); font-style: normal; }
 .home .notice a { color: inherit; font-weight: 600; }
 
 /* "Book a visit" form inside a result card */
@@ -356,8 +349,8 @@ label.q { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .place-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .place-list button { width: 100%; text-align: left; border-radius: 10px; }
 
-/* Hindi: Devanagari falls back to the system font; italics and letter-spacing break the joined letters */
-:lang(hi) { --serif: 'Boska', 'Kohinoor Devanagari', 'Noto Serif Devanagari', Georgia, serif; --sans: 'Switzer', 'Kohinoor Devanagari', 'Noto Sans Devanagari', system-ui, sans-serif; }
+/* Hindi: Devanagari comes from Noto Sans Devanagari (in --sans); italics and letter-spacing break the joined letters */
+:lang(hi) { --display: var(--sans); }
 :lang(hi) * { letter-spacing: normal !important; font-style: normal !important; text-transform: none !important; }
 :lang(hi) body { line-height: 1.75; }
 :lang(hi) h1, :lang(hi) h2, :lang(hi) h3 { line-height: 1.3; }
