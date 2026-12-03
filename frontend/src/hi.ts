@@ -615,4 +615,7 @@ export const HI: Record<string, string> = {
   'Nothing found near this city. OpenStreetMap knows areas and landmarks better than company names. Try those, or click the map.': 'इस शहर के पास कुछ नहीं मिला। OpenStreetMap को कंपनियों के नामों से ज़्यादा इलाक़े और मशहूर जगहें पता हैं। वे आज़माएँ, या नक़्शे पर क्लिक करें।',
   'Search by OpenStreetMap. Your words are sent to them.': 'खोज OpenStreetMap से होती है। आपके शब्द उन्हें भेजे जाते हैं।',
   'Place search is not available right now.': 'जगह की खोज अभी उपलब्ध नहीं है।',
+  // ---- stay rules from the server
+  'You already added this tenant for this home': 'आप इस किराएदार को इस घर के लिए पहले ही जोड़ चुके हैं',
+  'Reviews need a stay of at least 30 days': 'समीक्षा के लिए कम से कम 30 दिन का ठहराव ज़रूरी है',
 }

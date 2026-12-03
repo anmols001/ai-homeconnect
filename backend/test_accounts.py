@@ -94,3 +94,30 @@ def test_review_revealed_after_14_days_even_if_other_side_never_writes():
     accounts.write("UPDATE tenancies SET ended_at = ended_at - 15 * 86400 WHERE id = ?", (tid,))
     assert o.get("/tenancies").json()[0]["their_review"]["answers"]["repairs"] == 3
     assert o.get(f"/users/{owner['id']}/record").json()["count"] == 1
+
+
+def add_and_confirm(o, t, tenant_email, start, home="Flat 9A, Sector 18, Noida"):
+    r = o.post("/tenancies", json={"tenant_email": tenant_email, "home": home, "start_date": start})
+    if r.status_code == 200:
+        assert t.post(f"/tenancies/{r.json()['id']}/confirm").status_code == 200
+    return r
+
+
+def test_one_stay_per_owner_tenant_and_home():
+    o, _ = signup("fakeowner", "owner")
+    t, _ = signup("faketenant", "tenant")
+    assert add_and_confirm(o, t, "faketenant@example.com", "2024-01-01").status_code == 200
+    again = add_and_confirm(o, t, "faketenant@example.com", "2024-06-01", home="flat 9a, sector 18, noida")  # same home, other spelling
+    assert again.status_code == 409
+    assert add_and_confirm(o, t, "faketenant@example.com", "2024-06-01", home="Flat 2C, Sector 62, Noida").status_code == 200  # another home is fine
+
+
+def test_a_stay_under_30_days_cannot_be_reviewed():
+    o, _ = signup("quickowner", "owner")
+    t, _ = signup("quicktenant", "tenant")
+    short = add_and_confirm(o, t, "quicktenant@example.com", "2025-02-01").json()["id"]
+    assert t.post(f"/tenancies/{short}/end", json={"end_date": "2025-02-02"}).status_code == 200
+    assert t.post(f"/tenancies/{short}/review", json=TENANT_REVIEW).status_code == 422
+    long = add_and_confirm(o, t, "quicktenant@example.com", "2025-01-01", home="Flat 3B, Sector 50, Noida").json()["id"]
+    assert t.post(f"/tenancies/{long}/end", json={"end_date": "2025-01-31"}).status_code == 200  # exactly 30 days
+    assert t.post(f"/tenancies/{long}/review", json=TENANT_REVIEW).status_code == 200

@@ -22,6 +22,7 @@ DB = os.environ.get("HC_DB", str(Path(__file__).parent / "data" / "app.db"))
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE") == "1"  # set to 1 when the site is served over https
 SESSION_DAYS = 14
 REVEAL_DAYS = 14
+MIN_STAY_DAYS = 30  # a review needs a stay at least this long, so a stay made up in one sitting cannot earn one
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -373,6 +374,11 @@ def add_stay(body: NewStay, u=Depends(current_user)):
         home = home or f"{l['title']}, {l['city']}"
     elif len(home) < 5:
         raise HTTPException(422, "Enter the home's address, or pick one of your listed homes")
+    # shortcut: one stay per owner, tenant and home for ever, so one pair cannot add, end and review in a loop. A tenant who
+    # genuinely moves back into the same home cannot be recorded twice; allow it if that ever matters.
+    if row("""SELECT 1 FROM tenancies WHERE owner_id = ? AND tenant_id = ?
+              AND (lower(home) = lower(?) OR (listing_id IS NOT NULL AND listing_id = ?))""", (u["id"], tenant["id"], home, body.listing_id)):
+        raise HTTPException(409, "You already added this tenant for this home")
     tid = write("INSERT INTO tenancies (owner_id, tenant_id, listing_id, home, start_date) VALUES (?, ?, ?, ?, ?)",
                 (u["id"], tenant["id"], body.listing_id, home, body.start_date.isoformat()))
     return {"id": tid}
@@ -424,6 +430,8 @@ def review_stay(tid: int, body: dict, u=Depends(current_user)):
     t = party_stay(tid, u)
     if t["status"] != "ended":
         raise HTTPException(409, "You can review once the stay has ended")
+    if (date.fromisoformat(t["end_date"]) - date.fromisoformat(t["start_date"])).days < MIN_STAY_DAYS:
+        raise HTTPException(422, f"Reviews need a stay of at least {MIN_STAY_DAYS} days")
     is_tenant = u["id"] == t["tenant_id"]
     try:
         data = (TenantReview if is_tenant else OwnerReview).model_validate(body).model_dump()
